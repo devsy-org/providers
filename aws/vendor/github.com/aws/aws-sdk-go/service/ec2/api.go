@@ -184294,6 +184294,63 @@ const (
 
 	// InstanceTypeR6idn32xlarge is a InstanceType enum value
 	InstanceTypeR6idn32xlarge = "r6idn.32xlarge"
+
+	// InstanceTypeC7gMetal is a InstanceType enum value
+	InstanceTypeC7gMetal = "c7g.metal"
+
+	// InstanceTypeM7gMedium is a InstanceType enum value
+	InstanceTypeM7gMedium = "m7g.medium"
+
+	// InstanceTypeM7gLarge is a InstanceType enum value
+	InstanceTypeM7gLarge = "m7g.large"
+
+	// InstanceTypeM7gXlarge is a InstanceType enum value
+	InstanceTypeM7gXlarge = "m7g.xlarge"
+
+	// InstanceTypeM7g2xlarge is a InstanceType enum value
+	InstanceTypeM7g2xlarge = "m7g.2xlarge"
+
+	// InstanceTypeM7g4xlarge is a InstanceType enum value
+	InstanceTypeM7g4xlarge = "m7g.4xlarge"
+
+	// InstanceTypeM7g8xlarge is a InstanceType enum value
+	InstanceTypeM7g8xlarge = "m7g.8xlarge"
+
+	// InstanceTypeM7g12xlarge is a InstanceType enum value
+	InstanceTypeM7g12xlarge = "m7g.12xlarge"
+
+	// InstanceTypeM7g16xlarge is a InstanceType enum value
+	InstanceTypeM7g16xlarge = "m7g.16xlarge"
+
+	// InstanceTypeM7gMetal is a InstanceType enum value
+	InstanceTypeM7gMetal = "m7g.metal"
+
+	// InstanceTypeR7gMedium is a InstanceType enum value
+	InstanceTypeR7gMedium = "r7g.medium"
+
+	// InstanceTypeR7gLarge is a InstanceType enum value
+	InstanceTypeR7gLarge = "r7g.large"
+
+	// InstanceTypeR7gXlarge is a InstanceType enum value
+	InstanceTypeR7gXlarge = "r7g.xlarge"
+
+	// InstanceTypeR7g2xlarge is a InstanceType enum value
+	InstanceTypeR7g2xlarge = "r7g.2xlarge"
+
+	// InstanceTypeR7g4xlarge is a InstanceType enum value
+	InstanceTypeR7g4xlarge = "r7g.4xlarge"
+
+	// InstanceTypeR7g8xlarge is a InstanceType enum value
+	InstanceTypeR7g8xlarge = "r7g.8xlarge"
+
+	// InstanceTypeR7g12xlarge is a InstanceType enum value
+	InstanceTypeR7g12xlarge = "r7g.12xlarge"
+
+	// InstanceTypeR7g16xlarge is a InstanceType enum value
+	InstanceTypeR7g16xlarge = "r7g.16xlarge"
+
+	// InstanceTypeR7gMetal is a InstanceType enum value
+	InstanceTypeR7gMetal = "r7g.metal"
 )
 
 // InstanceType_Values returns all elements of the InstanceType enum
@@ -184918,6 +184975,25 @@ func InstanceType_Values() []string {
 		InstanceTypeR6idn16xlarge,
 		InstanceTypeR6idn24xlarge,
 		InstanceTypeR6idn32xlarge,
+		InstanceTypeC7gMetal,
+		InstanceTypeM7gMedium,
+		InstanceTypeM7gLarge,
+		InstanceTypeM7gXlarge,
+		InstanceTypeM7g2xlarge,
+		InstanceTypeM7g4xlarge,
+		InstanceTypeM7g8xlarge,
+		InstanceTypeM7g12xlarge,
+		InstanceTypeM7g16xlarge,
+		InstanceTypeM7gMetal,
+		InstanceTypeR7gMedium,
+		InstanceTypeR7gLarge,
+		InstanceTypeR7gXlarge,
+		InstanceTypeR7g2xlarge,
+		InstanceTypeR7g4xlarge,
+		InstanceTypeR7g8xlarge,
+		InstanceTypeR7g12xlarge,
+		InstanceTypeR7g16xlarge,
+		InstanceTypeR7gMetal,
 	}
 }
 
