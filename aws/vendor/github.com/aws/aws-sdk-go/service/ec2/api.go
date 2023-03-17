@@ -111781,6 +111781,9 @@ type DnsOptions struct {
 
 	// The DNS records created for the endpoint.
 	DnsRecordIpType *string `locationName:"dnsRecordIpType" type:"string" enum:"DnsRecordIpType"`
+
+	// Indicates whether to enable private DNS only for inbound endpoints.
+	PrivateDnsOnlyForInboundResolverEndpoint *bool `locationName:"privateDnsOnlyForInboundResolverEndpoint" type:"boolean"`
 }
 
 // String returns the string representation.
@@ -111807,12 +111810,24 @@ func (s *DnsOptions) SetDnsRecordIpType(v string) *DnsOptions {
 	return s
 }
 
+// SetPrivateDnsOnlyForInboundResolverEndpoint sets the PrivateDnsOnlyForInboundResolverEndpoint field's value.
+func (s *DnsOptions) SetPrivateDnsOnlyForInboundResolverEndpoint(v bool) *DnsOptions {
+	s.PrivateDnsOnlyForInboundResolverEndpoint = &v
+	return s
+}
+
 // Describes the DNS options for an endpoint.
 type DnsOptionsSpecification struct {
 	_ struct{} `type:"structure"`
 
 	// The DNS records created for the endpoint.
 	DnsRecordIpType *string `type:"string" enum:"DnsRecordIpType"`
+
+	// Indicates whether to enable private DNS only for inbound endpoints. This
+	// option is available only for services that support both gateway and interface
+	// endpoints. It routes traffic that originates from the VPC to the gateway
+	// endpoint and traffic that originates from on-premises to the interface endpoint.
+	PrivateDnsOnlyForInboundResolverEndpoint *bool `type:"boolean"`
 }
 
 // String returns the string representation.
@@ -111836,6 +111851,12 @@ func (s DnsOptionsSpecification) GoString() string {
 // SetDnsRecordIpType sets the DnsRecordIpType field's value.
 func (s *DnsOptionsSpecification) SetDnsRecordIpType(v string) *DnsOptionsSpecification {
 	s.DnsRecordIpType = &v
+	return s
+}
+
+// SetPrivateDnsOnlyForInboundResolverEndpoint sets the PrivateDnsOnlyForInboundResolverEndpoint field's value.
+func (s *DnsOptionsSpecification) SetPrivateDnsOnlyForInboundResolverEndpoint(v bool) *DnsOptionsSpecification {
+	s.PrivateDnsOnlyForInboundResolverEndpoint = &v
 	return s
 }
 
