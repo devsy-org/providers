@@ -18,6 +18,8 @@ optionGroups:
       - AWS_SECURITY_GROUP_ID
       - AWS_INSTANCE_PROFILE_ARN
       - AWS_INSTANCE_TAGS
+      - AWS_USE_INSTANCE_CONNECT_ENDPOINT
+      - AWS_INSTANCE_CONNECT_ENDPOINT_ID
     name: "AWS options"
     defaultVisible: false
   - options:
@@ -228,8 +230,13 @@ options:
       - m7g.large
       - m7g.medium
       - m7g.xlarge
-
-
+  AWS_USE_INSTANCE_CONNECT_ENDPOINT:
+    description: "If defined, will try to connect to the ec2 instance via the default instance connect endpoint for the current subnet"
+    type: boolean
+    default: false
+  AWS_INSTANCE_CONNECT_ENDPOINT_ID:
+    description: "Specify which instance connect endpoint to use. Only works with AWS_USE_INSTANCE_CONNECT_ENDPOINT enabled"
+    default: ""
   INACTIVITY_TIMEOUT:
     description: If defined, will automatically stop the VM after the inactivity period.
     default: 10m
