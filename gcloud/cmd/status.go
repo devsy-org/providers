@@ -21,12 +21,12 @@ func NewStatusCmd() *cobra.Command {
 		Use:   "status",
 		Short: "Retrieve the status of an instance",
 		RunE: func(_ *cobra.Command, args []string) error {
-			options, err := options.FromEnv(true, true)
+			optionsFromEnv, err := options.FromEnv(true, true)
 			if err != nil {
 				return err
 			}
 
-			return cmd.Run(context.Background(), options, log.Default)
+			return cmd.Run(context.Background(), optionsFromEnv, log.Default)
 		},
 	}
 
