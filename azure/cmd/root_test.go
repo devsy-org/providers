@@ -76,6 +76,8 @@ func TestProviderLogging(t *testing.T) {
 			t.Setenv("PROVIDER_LOG_TEST", "1")
 			t.Setenv("DEVSY_LOG_LEVEL", tc.level)
 			t.Setenv("DEVSY_LOG_FORMAT", "auto")
+			// Clear it here so the child does not inherit the caller's debug fallback.
+			setOrUnsetEnv(t, "DEVSY_DEBUG", "")
 			canary := t.Name() + "-private-value"
 			t.Setenv("AZURE_CLIENT_SECRET", canary)
 			command := providerLogCommand(t)
@@ -113,6 +115,7 @@ func TestProviderLogConfig(t *testing.T) {
 		t.Run(tc.format, func(t *testing.T) {
 			t.Setenv("DEVSY_LOG_LEVEL", "")
 			t.Setenv("DEVSY_LOG_FORMAT", tc.format)
+			setOrUnsetEnv(t, "DEVSY_DEBUG", "")
 			cfg, err := providerLogConfig()
 			if err != nil || cfg.Format != tc.want {
 				t.Fatalf("format %q: config %q, error %v", tc.format, cfg.Format, err)
@@ -151,6 +154,7 @@ func TestInvalidProviderLoggingStopsCommand(t *testing.T) {
 			t.Setenv("PROVIDER_LOG_TEST", "1")
 			t.Setenv("DEVSY_LOG_LEVEL", "")
 			t.Setenv("DEVSY_LOG_FORMAT", "")
+			setOrUnsetEnv(t, "DEVSY_DEBUG", "")
 			t.Setenv(key, "invalid-secret-canary")
 			command := providerLogCommand(t)
 			output, err := command.CombinedOutput()
