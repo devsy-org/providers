@@ -31,6 +31,7 @@ func TestLoggerLevelsAndRedaction(t *testing.T) {
 		{"TrAcE", "trace,debug,info,warn,error"},
 	} {
 		t.Run(tc.level, func(t *testing.T) {
+			clearDevsyDebug(t)
 			t.Setenv("DEVSY_LOG_LEVEL", tc.level)
 			t.Setenv("DEVSY_LOG_FORMAT", "auto")
 			t.Setenv("LIMA_TEST_SECRET", "secret-canary-123")
@@ -89,6 +90,7 @@ func TestLoggerDebugFallback(t *testing.T) {
 func TestLoggerFormats(t *testing.T) {
 	for _, format := range []string{"", "auto", "AUTO", "json", "JSON", "text", "plain", "PLAIN", "logfmt", "LOGFMT"} {
 		t.Run(format, func(t *testing.T) {
+			clearDevsyDebug(t)
 			t.Setenv("DEVSY_LOG_LEVEL", "info")
 			t.Setenv("DEVSY_LOG_FORMAT", format)
 			if err := initLogger(); err != nil {
@@ -113,6 +115,7 @@ func TestLoggerFormats(t *testing.T) {
 func TestLoggerRejectsWhitespace(t *testing.T) {
 	for _, key := range []string{"DEVSY_LOG_LEVEL", "DEVSY_LOG_FORMAT"} {
 		t.Run(key, func(t *testing.T) {
+			clearDevsyDebug(t)
 			t.Setenv("DEVSY_LOG_LEVEL", "")
 			t.Setenv("DEVSY_LOG_FORMAT", "")
 			t.Setenv(key, " info ")
@@ -130,6 +133,7 @@ func TestInvalidLoggerConfigStopsCommand(t *testing.T) {
 	}
 	for _, key := range []string{"DEVSY_LOG_LEVEL", "DEVSY_LOG_FORMAT"} {
 		t.Run(key, func(t *testing.T) {
+			clearDevsyDebug(t)
 			command := invalidLoggerFixture(t)
 			command.Env = append(
 				os.Environ(),
@@ -216,6 +220,13 @@ func setOrUnsetEnv(t *testing.T, key, value, unset string) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// clearDevsyDebug drops an inherited DEVSY_DEBUG so a developer's shell cannot change
+// the resolved level; the child process in TestInvalidLoggerConfigStopsCommand inherits it too.
+func clearDevsyDebug(t *testing.T) {
+	t.Helper()
+	setOrUnsetEnv(t, "DEVSY_DEBUG", "", "")
 }
 
 func emittedLevels(t *testing.T) []string {
