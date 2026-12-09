@@ -18,23 +18,29 @@ const (
 	warnLevel  = "warn"
 	errorLevel = "error"
 	testProbe  = "probe"
+	debugOn    = "true"
 )
 
 func TestRootLoggingConfiguration(t *testing.T) {
 	for _, tc := range []struct {
 		level string
+		debug string
 		want  string
 	}{
-		{"", infoLevel},
-		{errorLevel, errorLevel},
-		{warnLevel, warnLevel},
-		{infoLevel, infoLevel},
-		{"debug", "debug"},
-		{"trace", "trace"},
-		{"WaRn", warnLevel},
+		{"", "", infoLevel},
+		{errorLevel, "", errorLevel},
+		{warnLevel, "", warnLevel},
+		{infoLevel, "", infoLevel},
+		{"debug", "", "debug"},
+		{"trace", "", "trace"},
+		{"WaRn", "", warnLevel},
+		{"", debugOn, log.LevelDebugName},
+		{infoLevel, debugOn, infoLevel},
+		{"", "1", infoLevel},
 	} {
-		t.Run("level_"+tc.level, func(t *testing.T) {
-			t.Setenv("DEVSY_LOG_LEVEL", tc.level)
+		t.Run("level_"+tc.level+"_debug_"+tc.debug, func(t *testing.T) {
+			setOrUnsetEnv(t, "DEVSY_LOG_LEVEL", tc.level)
+			setOrUnsetEnv(t, "DEVSY_DEBUG", tc.debug)
 			t.Setenv("DEVSY_LOG_FORMAT", "")
 			ran := false
 			root := NewRootCmd()
@@ -146,5 +152,16 @@ func rootDiagnosticChild(t *testing.T) *exec.Cmd {
 	return &exec.Cmd{
 		Path: executable,
 		Args: []string{executable, "-test.run=^TestRootDiagnosticStream$"},
+	}
+}
+
+// setOrUnsetEnv treats an empty value as unset; t.Setenv restores the original afterwards.
+func setOrUnsetEnv(t *testing.T, key, value string) {
+	t.Helper()
+	t.Setenv(key, value)
+	if value == "" {
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

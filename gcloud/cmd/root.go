@@ -21,7 +21,7 @@ func NewRootCmd() *cobra.Command {
 
 		PersistentPreRunE: func(cobraCmd *cobra.Command, args []string) error {
 			config, invalid := logging.ResolveProvider(
-				os.Getenv("DEVSY_LOG_LEVEL"),
+				logLevelFromEnv(),
 				os.Getenv("DEVSY_LOG_FORMAT"),
 			)
 			if invalid.Level {
@@ -44,6 +44,16 @@ func NewRootCmd() *cobra.Command {
 	}
 
 	return gcloudCmd
+}
+
+// logLevelFromEnv keeps the pre-rollout DEVSY_DEBUG=true switch working, since Core
+// still exports it to providers. An explicit DEVSY_LOG_LEVEL always wins.
+func logLevelFromEnv() string {
+	level := os.Getenv("DEVSY_LOG_LEVEL")
+	if level == "" && os.Getenv("DEVSY_DEBUG") == "true" {
+		return log.LevelDebugName
+	}
+	return level
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
