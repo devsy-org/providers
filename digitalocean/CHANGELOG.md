@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.30](https://github.com/devsy-org/devsy-provider-digitalocean/compare/v1.1.29...v1.1.30) (2026-12-09)
+
+
+### Bug Fixes
+
+* **log:** restore DEVSY_DEBUG fallback for log level resolution ([#121](https://github.com/devsy-org/devsy-provider-digitalocean/issues/121)) ([9d551ce](https://github.com/devsy-org/devsy-provider-digitalocean/commit/9d551ce9c7d3f84354f177f991d2b1a02ff6a0f6))
+
 ## [1.1.29](https://github.com/devsy-org/devsy-provider-digitalocean/compare/v1.1.28...v1.1.29) (2026-10-23)
 
 
