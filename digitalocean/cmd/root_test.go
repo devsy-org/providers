@@ -31,6 +31,7 @@ func TestProviderLoggingLevels(t *testing.T) {
 		{"TrAcE", "trace,debug,info,warn,error"},
 	} {
 		t.Run("level="+tc.level, func(t *testing.T) {
+			setOrUnsetEnv(t, debugEnv, "")
 			t.Setenv("DEVSY_LOG_LEVEL", tc.level)
 			t.Setenv("DEVSY_LOG_FORMAT", "auto")
 			t.Setenv("TOKEN", "digitalocean-secret-canary")
@@ -93,6 +94,7 @@ func TestInvalidLoggingConfigurationStopsCommand(t *testing.T) {
 		{"DEVSY_LOG_FORMAT", " json"},
 	} {
 		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
+			setOrUnsetEnv(t, debugEnv, "")
 			t.Setenv("DEVSY_LOG_LEVEL", "")
 			t.Setenv("DEVSY_LOG_FORMAT", "")
 			t.Setenv(tc.name, tc.value)
@@ -117,6 +119,7 @@ func TestInvalidLoggingConfigurationStopsCommand(t *testing.T) {
 func TestSupportedLogFormats(t *testing.T) {
 	for _, format := range []string{"", "auto", "AUTO", "json", "JSON", "text", "plain", "PLAIN", "logfmt", "LOGFMT"} {
 		t.Run("format="+format, func(t *testing.T) {
+			setOrUnsetEnv(t, debugEnv, "")
 			t.Setenv("DEVSY_LOG_LEVEL", "info")
 			t.Setenv("DEVSY_LOG_FORMAT", format)
 			output := captureProviderDiagnostics(t, func() { log.Info("format probe") })
@@ -189,4 +192,15 @@ func captureProviderDiagnostics(t *testing.T, emit func()) []byte {
 		t.Fatal(err)
 	}
 	return output
+}
+
+// setOrUnsetEnv treats an empty value as unset; t.Setenv restores the original afterwards.
+func setOrUnsetEnv(t *testing.T, key, value string) {
+	t.Helper()
+	t.Setenv(key, value)
+	if value == "" {
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
