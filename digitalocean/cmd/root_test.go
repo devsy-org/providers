@@ -52,6 +52,39 @@ func TestProviderLoggingLevels(t *testing.T) {
 	}
 }
 
+func TestDebugFallbackSelectsLowestLevel(t *testing.T) {
+	const unset, enabled = "<unset>", "true"
+	for _, tc := range []struct{ logLevel, debug, want string }{
+		{unset, enabled, log.LevelDebugName},
+		{"", enabled, log.LevelDebugName},
+		{log.LevelInfoName, enabled, log.LevelInfoName},
+		{unset, unset, log.LevelInfoName},
+		{unset, "1", log.LevelInfoName},
+	} {
+		t.Run(tc.logLevel+"/"+tc.debug, func(t *testing.T) {
+			t.Setenv("DEVSY_LOG_FORMAT", "")
+			for key, value := range map[string]string{
+				logLevelEnv: tc.logLevel,
+				debugEnv:    tc.debug,
+			} {
+				t.Setenv(key, value)
+				if value == unset {
+					if err := os.Unsetenv(key); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			output := captureProviderDiagnostics(t, func() {
+				log.Debug("fallback probe")
+				log.Info("fallback probe")
+			})
+			if got := diagnosticLevels(t, output); len(got) == 0 || got[0] != tc.want {
+				t.Fatalf("levels = %v, want lowest %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestInvalidLoggingConfigurationStopsCommand(t *testing.T) {
 	for _, tc := range []struct{ name, value string }{
 		{"DEVSY_LOG_LEVEL", "invalid-secret-canary"},

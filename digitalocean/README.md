@@ -48,7 +48,7 @@ devsy provider set-options -o MACHINE_TYPE=s-8vcpu-16gb
 
 ## Logging
 
-The provider writes diagnostics to stderr as JSON by default. Set `DEVSY_LOG_LEVEL` to `error`, `warn`, `info`, `debug`, or `trace`. The standalone default is `info`. Devsy supplies its effective level when it starts the provider.
+The provider writes diagnostics to stderr as JSON by default. Set `DEVSY_LOG_LEVEL` to `error`, `warn`, `info`, `debug`, or `trace`. The standalone default is `info`. Devsy supplies its effective level when it starts the provider. When `DEVSY_LOG_LEVEL` is unset, `DEVSY_DEBUG=true` selects `debug`.
 
 Set `DEVSY_LOG_FORMAT` to `json`, `text`, `plain`, or `logfmt` to select the output format. The default and `auto` use JSON. Command data and remote command streams remain on their established streams.
 

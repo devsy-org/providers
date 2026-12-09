@@ -30,10 +30,7 @@ func NewRootCmd() *cobra.Command {
 func initProviderLogging() error {
 	log.Init(log.Config{DefaultLevel: log.LevelInfoName, Format: "json"})
 
-	cfg, invalid := logging.ResolveProvider(
-		os.Getenv("DEVSY_LOG_LEVEL"),
-		os.Getenv("DEVSY_LOG_FORMAT"),
-	)
+	cfg, invalid := logging.ResolveProvider(providerLogLevel(), os.Getenv("DEVSY_LOG_FORMAT"))
 	if invalid.Level {
 		return fmt.Errorf("invalid DEVSY_LOG_LEVEL")
 	}
@@ -49,6 +46,21 @@ func initProviderLogging() error {
 		},
 	)
 	return nil
+}
+
+const (
+	logLevelEnv = "DEVSY_LOG_LEVEL"
+	debugEnv    = "DEVSY_DEBUG"
+)
+
+// providerLogLevel keeps the pre-rollout DEVSY_DEBUG=true switch working, since Core
+// still exports it to providers. An explicit DEVSY_LOG_LEVEL always wins.
+func providerLogLevel() string {
+	level := os.Getenv(logLevelEnv)
+	if level == "" && os.Getenv(debugEnv) == "true" {
+		return log.LevelDebugName
+	}
+	return level
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
