@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.4](https://github.com/devsy-org/devsy-provider-lima/compare/v1.1.3...v1.1.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* **log:** restore DEVSY_DEBUG fallback for log level resolution ([#36](https://github.com/devsy-org/devsy-provider-lima/issues/36)) ([7f9c98c](https://github.com/devsy-org/devsy-provider-lima/commit/7f9c98c5020704f7adc47806cf0b54a2fa3727c2))
+
 ## [1.1.3](https://github.com/devsy-org/devsy-provider-lima/compare/v1.1.2...v1.1.3) (2026-10-25)
 
 
