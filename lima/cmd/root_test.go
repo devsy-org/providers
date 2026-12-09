@@ -56,6 +56,36 @@ func TestLoggerLevelsAndRedaction(t *testing.T) {
 	}
 }
 
+func TestLoggerDebugFallback(t *testing.T) {
+	const (
+		unset     = "<unset>"
+		debugOn   = "true"
+		fromDebug = "debug,info,warn,error"
+		fromInfo  = "info,warn,error"
+	)
+	for _, tc := range []struct {
+		name, level, debug, want string
+	}{
+		{"debug without level", unset, debugOn, fromDebug},
+		{"debug with empty level", "", debugOn, fromDebug},
+		{"level wins over debug", log.LevelInfoName, debugOn, fromInfo},
+		{"non-true debug ignored", unset, "1", fromInfo},
+		{"both unset", unset, unset, fromInfo},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setOrUnsetEnv(t, "DEVSY_LOG_LEVEL", tc.level, unset)
+			setOrUnsetEnv(t, "DEVSY_DEBUG", tc.debug, unset)
+			t.Setenv("DEVSY_LOG_FORMAT", "json")
+			if err := initLogger(); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(emittedLevels(t), ","); got != tc.want {
+				t.Fatalf("levels = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestLoggerFormats(t *testing.T) {
 	for _, format := range []string{"", "auto", "AUTO", "json", "JSON", "text", "plain", "PLAIN", "logfmt", "LOGFMT"} {
 		t.Run(format, func(t *testing.T) {
@@ -175,4 +205,43 @@ func invalidLoggerFixture(t *testing.T) *exec.Cmd {
 			"create",
 		},
 	}
+}
+
+func setOrUnsetEnv(t *testing.T, key, value, unset string) {
+	t.Helper()
+	// t.Setenv first so the original value is restored after the test.
+	t.Setenv(key, value)
+	if value == unset {
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func emittedLevels(t *testing.T) []string {
+	t.Helper()
+	var output bytes.Buffer
+	remove := log.AddSink(&output)
+	defer remove()
+	const message = "fallback"
+	logger := log.Underlying()
+	logger.Log(testTraceLevel, message)
+	logger.Debug(message)
+	logger.Info(message)
+	logger.Warn(message)
+	logger.Error(message)
+	var levels []string
+	for line := range bytes.SplitSeq(bytes.TrimSpace(output.Bytes()), []byte("\n")) {
+		var record struct {
+			Level string `json:"level"`
+		}
+		if err := json.Unmarshal(line, &record); err != nil {
+			t.Fatalf("invalid JSON log: %v: %q", err, line)
+		}
+		if record.Level == testTraceLevel.String() {
+			record.Level = log.LevelTraceName
+		}
+		levels = append(levels, record.Level)
+	}
+	return levels
 }

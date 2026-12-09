@@ -19,9 +19,19 @@ func NewRootCmd() *cobra.Command {
 	}
 }
 
+// logLevelFromEnv keeps the pre-rollout DEVSY_DEBUG=true switch, which Core still
+// exports, as a fallback when DEVSY_LOG_LEVEL is unset or empty.
+func logLevelFromEnv() string {
+	level := os.Getenv("DEVSY_LOG_LEVEL")
+	if level == "" && os.Getenv("DEVSY_DEBUG") == "true" {
+		return log.LevelDebugName
+	}
+	return level
+}
+
 func initLogger() error {
 	cfg, invalid := logging.ResolveProvider(
-		os.Getenv("DEVSY_LOG_LEVEL"), os.Getenv("DEVSY_LOG_FORMAT"),
+		logLevelFromEnv(), os.Getenv("DEVSY_LOG_FORMAT"),
 	)
 	if invalid.Level {
 		return errors.New("invalid DEVSY_LOG_LEVEL: expected error, warn, info, debug, or trace")
