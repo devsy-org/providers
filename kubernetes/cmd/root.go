@@ -20,10 +20,12 @@ func NewRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 
 		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
-			config, invalid := logging.ResolveProvider(
-				os.Getenv("DEVSY_LOG_LEVEL"),
-				os.Getenv("DEVSY_LOG_FORMAT"),
-			)
+			level := os.Getenv("DEVSY_LOG_LEVEL")
+			// Core still exports DEVSY_DEBUG; keep the pre-rollout switch. An explicit level wins.
+			if level == "" && os.Getenv("DEVSY_DEBUG") == "true" {
+				level = log.LevelDebugName
+			}
+			config, invalid := logging.ResolveProvider(level, os.Getenv("DEVSY_LOG_FORMAT"))
 			if invalid.Level {
 				return errors.New(
 					"invalid DEVSY_LOG_LEVEL: expected error, warn, info, debug, or trace",

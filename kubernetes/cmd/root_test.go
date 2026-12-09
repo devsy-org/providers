@@ -32,6 +32,7 @@ func TestProviderLogging(t *testing.T) {
 		name   string
 		level  string
 		format string
+		debug  string
 		want   []string
 	}{
 		{name: "standalone", want: []string{testInfoLevel, testWarnLevel, testErrorLevel}},
@@ -53,8 +54,23 @@ func TestProviderLogging(t *testing.T) {
 			name: testTraceLevel, level: testTraceLevel, format: "auto",
 			want: []string{testTraceLevel, testDebugLevel, testInfoLevel, testWarnLevel, testErrorLevel},
 		},
+		{
+			name: "debug fallback", debug: "true",
+			want: []string{testDebugLevel, testInfoLevel, testWarnLevel, testErrorLevel},
+		},
+		{
+			name: "level wins over debug", level: testInfoLevel, debug: "true",
+			want: []string{testInfoLevel, testWarnLevel, testErrorLevel},
+		},
+		{name: "debug not true", debug: "1", want: []string{testInfoLevel, testWarnLevel, testErrorLevel}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("DEVSY_DEBUG", tc.debug)
+			if tc.debug == "" {
+				if err := os.Unsetenv("DEVSY_DEBUG"); err != nil {
+					t.Fatal(err)
+				}
+			}
 			stdout, stderr, err := runLoggingProbe(t, tc.level, tc.format)
 			if err != nil {
 				t.Fatalf("probe failed: %v; stderr: %s", err, stderr)
