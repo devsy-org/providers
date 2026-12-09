@@ -34,11 +34,14 @@ func NewRootCmd() *cobra.Command {
 	return azureCmd
 }
 
+// providerLogConfig keeps the pre-rollout DEVSY_DEBUG=true switch working, since Core
+// still exports it to providers. An explicit DEVSY_LOG_LEVEL always wins.
 func providerLogConfig() (log.Config, error) {
-	cfg, invalid := logging.ResolveProvider(
-		os.Getenv("DEVSY_LOG_LEVEL"),
-		os.Getenv("DEVSY_LOG_FORMAT"),
-	)
+	level := os.Getenv("DEVSY_LOG_LEVEL")
+	if level == "" && os.Getenv("DEVSY_DEBUG") == "true" {
+		level = log.LevelDebugName
+	}
+	cfg, invalid := logging.ResolveProvider(level, os.Getenv("DEVSY_LOG_FORMAT"))
 	if invalid.Level {
 		return log.Config{}, errors.New("invalid DEVSY_LOG_LEVEL")
 	}

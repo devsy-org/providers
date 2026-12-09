@@ -121,6 +121,30 @@ func TestProviderLogConfig(t *testing.T) {
 	}
 }
 
+func TestProviderLogConfigDebugFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name, logLevel, debug, want string
+	}{
+		{"debug fallback", "", "true", log.LevelDebugName},
+		{"log level wins", log.LevelInfoName, "true", log.LevelInfoName},
+		{"both unset", "", "", log.LevelInfoName},
+		{"debug not true", "", "1", log.LevelInfoName},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setOrUnsetEnv(t, "DEVSY_LOG_FORMAT", "")
+			setOrUnsetEnv(t, "DEVSY_LOG_LEVEL", tc.logLevel)
+			setOrUnsetEnv(t, "DEVSY_DEBUG", tc.debug)
+			cfg, err := providerLogConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Level != tc.want || cfg.DefaultLevel != log.LevelInfoName {
+				t.Fatalf("unexpected configuration: %#v", cfg)
+			}
+		})
+	}
+}
+
 func TestInvalidProviderLoggingStopsCommand(t *testing.T) {
 	for _, key := range []string{"DEVSY_LOG_LEVEL", "DEVSY_LOG_FORMAT"} {
 		t.Run(key, func(t *testing.T) {
@@ -174,5 +198,16 @@ func providerLogCommand(t *testing.T) *exec.Cmd {
 	return &exec.Cmd{
 		Path: executable,
 		Args: []string{executable, "-test.run=^TestProviderLogProcess$"},
+	}
+}
+
+// setOrUnsetEnv treats an empty value as unset; t.Setenv restores the original afterwards.
+func setOrUnsetEnv(t *testing.T, key, value string) {
+	t.Helper()
+	t.Setenv(key, value)
+	if value == "" {
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
