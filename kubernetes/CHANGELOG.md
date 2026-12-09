@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2](https://github.com/devsy-org/devsy-provider-kubernetes/compare/v1.2.1...v1.2.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **log:** restore DEVSY_DEBUG fallback for log level resolution ([#58](https://github.com/devsy-org/devsy-provider-kubernetes/issues/58)) ([76b8aa2](https://github.com/devsy-org/devsy-provider-kubernetes/commit/76b8aa296644024b09c9ae229eb237f67c1cd8f9))
+
 ## [1.2.1](https://github.com/devsy-org/devsy-provider-kubernetes/compare/v1.2.0...v1.2.1) (2026-10-19)
 
 
