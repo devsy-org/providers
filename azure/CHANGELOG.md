@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.7](https://github.com/devsy-org/devsy-provider-azure/compare/v1.0.6...v1.0.7) (2026-12-09)
+
+
+### Bug Fixes
+
+* **log:** restore DEVSY_DEBUG fallback for log level resolution ([#129](https://github.com/devsy-org/devsy-provider-azure/issues/129)) ([3a97059](https://github.com/devsy-org/devsy-provider-azure/commit/3a97059798ce1dad2c57d3347c75803cae30d7dd))
+
 ## [1.0.6](https://github.com/devsy-org/devsy-provider-azure/compare/v1.0.5...v1.0.6) (2026-11-10)
 
 
