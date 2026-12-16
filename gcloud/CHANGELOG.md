@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.28](https://github.com/devsy-org/devsy-provider-gcloud/compare/v1.2.27...v1.2.28) (2026-12-16)
+
+
+### Bug Fixes
+
+* **log:** restore DEVSY_DEBUG fallback for log level resolution ([#115](https://github.com/devsy-org/devsy-provider-gcloud/issues/115)) ([cf0cc49](https://github.com/devsy-org/devsy-provider-gcloud/commit/cf0cc49a58f9480a5afb8883f8bc9d1500880b98))
+
 ## [1.2.27](https://github.com/devsy-org/devsy-provider-gcloud/compare/v1.2.26...v1.2.27) (2026-08-12)
 
 
