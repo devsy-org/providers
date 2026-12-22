@@ -135,11 +135,13 @@ func newBuildConfig(version string) (*buildConfig, error) {
 
 func buildProvider(cfg *buildConfig) Provider {
 	return Provider{
-		Name:         providerName,
-		Version:      cfg.version,
-		Description:  "Devsy on DigitalOcean",
-		Icon:         "https://devsy.sh/assets/digitalocean.svg",
-		IconDark:     "https://devsy.sh/assets/digitalocean_dark.svg",
+		Name:        providerName,
+		Version:     cfg.version,
+		Description: "Devsy on DigitalOcean",
+		Icon: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
+			"digitalocean.svg",
+		IconDark: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
+			"digitalocean.svg",
 		OptionGroups: buildOptionGroups(),
 		Options:      buildOptions(),
 		Agent:        buildAgent(cfg),
