@@ -1,0 +1,51 @@
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/devsy-org/devsy-provider-ecs/pkg/ecs"
+	"github.com/devsy-org/devsy-provider-ecs/pkg/options"
+	"github.com/devsy-org/devsy/pkg/driver"
+	"github.com/spf13/cobra"
+)
+
+// RunCmd holds the cmd flags.
+type RunCmd struct{}
+
+// NewRunCmd defines a command.
+func NewRunCmd() *cobra.Command {
+	cmd := &RunCmd{}
+	runCmd := &cobra.Command{
+		Use:   "run",
+		Short: "Run a container",
+		RunE: func(_ *cobra.Command, args []string) error {
+			options, err := options.FromEnv()
+			if err != nil {
+				return err
+			}
+
+			return cmd.Run(context.Background(), options)
+		},
+	}
+
+	return runCmd
+}
+
+// Run runs the command logic.
+func (cmd *RunCmd) Run(ctx context.Context, options *options.Options) error {
+	runOptions := &driver.RunOptions{}
+	err := json.Unmarshal([]byte(os.Getenv("DEVCONTAINER_RUN_OPTIONS")), runOptions)
+	if err != nil {
+		return fmt.Errorf("unmarshal run options: %w", err)
+	}
+
+	ecsProvider, err := ecs.NewProvider(ctx, options)
+	if err != nil {
+		return err
+	}
+
+	return ecsProvider.RunTask(ctx, options.DevContainerID, runOptions)
+}

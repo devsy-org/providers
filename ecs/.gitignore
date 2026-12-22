@@ -1,0 +1,6 @@
+env
+devsy-provider-ecs
+release
+.DS_Store
+dist/
+.idea
