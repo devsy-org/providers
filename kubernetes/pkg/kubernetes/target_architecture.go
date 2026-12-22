@@ -1,0 +1,203 @@
+package kubernetes
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"strings"
+
+	"github.com/devsy-org/devsy/pkg/encoding"
+	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/devsy/pkg/random"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+func (k *KubernetesDriver) TargetArchitecture(
+	ctx context.Context,
+	workspaceId string,
+) (string, error) {
+	workspaceId = getID(workspaceId)
+
+	k.ensureNamespace(ctx)
+
+	pod, err := k.buildArchDetectionPod(workspaceId)
+	if err != nil {
+		return "", err
+	}
+
+	return k.detectArchitecture(ctx, pod)
+}
+
+func (k *KubernetesDriver) ensureNamespace(ctx context.Context) {
+	if k.namespace != "" && k.options.CreateNamespace == trueStr {
+		log.Debugf("Create namespace '%s'", k.namespace)
+		buf := &bytes.Buffer{}
+		err := k.runCommand(
+			ctx,
+			[]string{"create", "ns", k.namespace},
+			cmdIO{stdout: buf, stderr: buf},
+		)
+		if err != nil {
+			log.Debugf("Error creating namespace: %s%v", buf.String(), err)
+		}
+	}
+}
+
+func (k *KubernetesDriver) buildArchDetectionPod(
+	workspaceId string,
+) (*corev1.Pod, error) {
+	pod := &corev1.Pod{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "Pod",
+			APIVersion: corev1.SchemeGroupVersion.String(),
+		},
+	}
+	if len(k.options.ArchDetectionPodManifestTemplate) > 0 {
+		log.Debugf(
+			"trying to get arch detection pod template manifest from %s",
+			k.options.ArchDetectionPodManifestTemplate,
+		)
+		p, err := getPodTemplate(
+			k.options.ArchDetectionPodManifestTemplate,
+		)
+		if err != nil {
+			return nil, err
+		}
+		pod = p
+	}
+
+	podName := encoding.SafeConcatNameMax(
+		[]string{"devsy", workspaceId, random.String(6)}, 32,
+	)
+	pod.Namespace = k.namespace
+	pod.Name = podName
+
+	labels := map[string]string{}
+	if pod.Labels == nil {
+		pod.Labels = map[string]string{}
+	}
+	maps.Copy(labels, pod.Labels)
+	labels[DevsyWorkspaceLabel] = workspaceId
+	pod.Labels = labels
+
+	pod.Spec.RestartPolicy = corev1.RestartPolicyNever
+	pod.Spec.Containers = getArchitectureDetectionPodContainers(
+		pod,
+		k.helperImage(),
+		[]string{"sh", "-c", "uname -m && tail -f /dev/null"},
+	)
+
+	return pod, nil
+}
+
+func (k *KubernetesDriver) detectArchitecture(
+	ctx context.Context,
+	pod *corev1.Pod,
+) (string, error) {
+	podRaw, err := json.Marshal(pod)
+	if err != nil {
+		return "", err
+	}
+
+	log.Infof("Find out cluster architecture...")
+	stdout := &bytes.Buffer{}
+	stderr := &bytes.Buffer{}
+	err = k.runCommand(
+		ctx,
+		[]string{"create", "-f", "-"},
+		cmdIO{stdin: strings.NewReader(string(podRaw)), stdout: stdout, stderr: stderr},
+	)
+	if err != nil {
+		return "", fmt.Errorf(
+			"find out cluster architecture: %s %s %w",
+			stdout.String(), stderr.String(), err,
+		)
+	}
+
+	log.Infof("Waiting for cluster architecture job to come up...")
+	err = k.waitPodRunning(ctx, pod.Name)
+	if err != nil {
+		return "", fmt.Errorf(
+			"find out cluster architecture: %s %s %w",
+			stdout.String(), stderr.String(), err,
+		)
+	}
+
+	err = k.runCommand(
+		ctx,
+		[]string{"logs", pod.Name, "-n", k.namespace},
+		cmdIO{stdin: os.Stdin, stdout: stdout, stderr: stderr},
+	)
+	if err != nil {
+		return "", fmt.Errorf(
+			"find out cluster architecture: %s %s %w",
+			stdout.String(), stderr.String(), err,
+		)
+	}
+
+	unameOutput := stdout.String()
+	if strings.Contains(unameOutput, "arm") ||
+		strings.Contains(unameOutput, "aarch") {
+		return "arm64", nil
+	}
+
+	return "amd64", nil
+}
+
+func (k *KubernetesDriver) helperImage() string {
+	if k.options.HelperImage != "" {
+		return k.options.HelperImage
+	}
+
+	return "busybox:latest"
+}
+
+func getArchitectureDetectionPodContainers(
+	pod *corev1.Pod,
+	imageName string,
+	args []string,
+) []corev1.Container {
+	devsyContainer := corev1.Container{
+		Name:  DevContainerName,
+		Image: imageName,
+		Args:  args,
+	}
+
+	// merge with existing container if it exists
+	var existingDevsyContainer *corev1.Container
+	retContainers := []corev1.Container{}
+	if pod != nil {
+		for i, container := range pod.Spec.Containers {
+			if container.Name == DevContainerName {
+				existingDevsyContainer = &pod.Spec.Containers[i]
+			} else {
+				retContainers = append(retContainers, container)
+			}
+		}
+	}
+
+	if existingDevsyContainer != nil {
+		devsyContainer.Env = append(
+			existingDevsyContainer.Env, devsyContainer.Env...,
+		)
+		devsyContainer.EnvFrom = existingDevsyContainer.EnvFrom
+		devsyContainer.Ports = existingDevsyContainer.Ports
+		devsyContainer.VolumeMounts = append(
+			existingDevsyContainer.VolumeMounts,
+			devsyContainer.VolumeMounts...)
+		devsyContainer.ImagePullPolicy = existingDevsyContainer.ImagePullPolicy
+		devsyContainer.Resources = existingDevsyContainer.Resources
+
+		if devsyContainer.SecurityContext == nil &&
+			existingDevsyContainer.SecurityContext != nil {
+			devsyContainer.SecurityContext = existingDevsyContainer.SecurityContext
+		}
+	}
+	retContainers = append(retContainers, devsyContainer)
+
+	return retContainers
+}
