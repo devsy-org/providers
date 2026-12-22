@@ -1,0 +1,6 @@
+env
+devsy-provider-aws
+release
+.DS_Store
+dist/
+.idea
