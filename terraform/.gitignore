@@ -1,0 +1,7 @@
+release
+env
+devsy-provider-terraform
+.idea
+dist
+tags
+*.vim
