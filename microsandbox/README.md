@@ -2,6 +2,8 @@
 
 Run Devsy workspaces in MicroSandbox microVMs.
 
+Source, issues and pull requests are in [devsy-org/providers](https://github.com/devsy-org/providers/tree/main/microsandbox).
+
 External provider requires msb 0.7.13+. Built-in Devsy driver requires 0.7.2+ for provisioning, 0.7.7+ for recreate. The SDK upgrades the `MSB_HOME` database; update msb and provider together because older versions cannot use it.
 
 Devsy 1.24.0+ supports the short name:
