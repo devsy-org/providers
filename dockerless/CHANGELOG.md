@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/devsy-org/providers/compare/dockerless-v2.1.1...dockerless-v2.1.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **dockerless:** publish releases from devsy-org/providers ([#4](https://github.com/devsy-org/providers/issues/4)) ([4506189](https://github.com/devsy-org/providers/commit/450618913fab8fdf573ce9f0142a93a9fd2b654a))
+
 ## [2.1.1](https://github.com/devsy-org/devsy-provider-dockerless/compare/v2.1.0...v2.1.1) (2026-12-22)
 
 
