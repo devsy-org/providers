@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.8](https://github.com/devsy-org/devsy-provider-azure/compare/v1.0.7...v1.0.8) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#10](https://github.com/devsy-org/devsy-provider-azure/issues/10)) ([0e55624](https://github.com/devsy-org/devsy-provider-azure/commit/0e55624a73d8f60f7b83dcfc5ec66898885de411))
+
 ## [1.0.7](https://github.com/devsy-org/devsy-provider-azure/compare/v1.0.6...v1.0.7) (2026-12-09)
 
 
