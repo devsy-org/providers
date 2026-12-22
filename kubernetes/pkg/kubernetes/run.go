@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	optionspkg "github.com/devsy-org/providers/kubernetes/pkg/options"
 	"github.com/devsy-org/devsy/pkg/devcontainer/config"
 	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/devsy-org/devsy/pkg/log"
+	optionspkg "github.com/devsy-org/providers/kubernetes/pkg/options"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	_ "k8s.io/client-go/plugin/pkg/client/auth"

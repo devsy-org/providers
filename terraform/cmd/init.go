@@ -4,9 +4,9 @@ import (
 	"context"
 	"path/filepath"
 
+	"github.com/devsy-org/devsy/pkg/config"
 	"github.com/devsy-org/providers/terraform/pkg/options"
 	"github.com/devsy-org/providers/terraform/pkg/terraform"
-	"github.com/devsy-org/devsy/pkg/config"
 	"github.com/spf13/cobra"
 )
 

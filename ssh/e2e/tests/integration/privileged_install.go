@@ -6,8 +6,8 @@ import (
 	"os/exec"
 	"strconv"
 
-	"github.com/devsy-org/providers/ssh/e2e/qualification"
 	"github.com/devsy-org/devsy/e2e/framework"
+	"github.com/devsy-org/providers/ssh/e2e/qualification"
 	"github.com/kballard/go-shellquote"
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"

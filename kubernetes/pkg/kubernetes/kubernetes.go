@@ -7,10 +7,10 @@ import (
 	"io"
 	"os/exec"
 
-	"github.com/devsy-org/providers/kubernetes/pkg/options"
 	"github.com/devsy-org/devsy/pkg/command"
 	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/kubernetes/pkg/options"
 	corev1 "k8s.io/api/core/v1"
 )
 

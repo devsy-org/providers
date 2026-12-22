@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/devsy-org/providers/ecs/pkg/version"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/ecs/pkg/version"
 	"github.com/spf13/cobra"
 	"golang.org/x/crypto/ssh"
 )

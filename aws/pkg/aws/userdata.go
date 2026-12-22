@@ -4,8 +4,8 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/ssh"
+	"github.com/devsy-org/providers/aws/pkg/options"
 )
 
 func GetInjectKeypairScript(config *options.Options) (string, error) {

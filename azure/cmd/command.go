@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devsy-org/providers/azure/pkg/azure"
 	"github.com/devsy-org/devsy/pkg/ssh"
+	"github.com/devsy-org/providers/azure/pkg/azure"
 	"github.com/spf13/cobra"
 )
 
