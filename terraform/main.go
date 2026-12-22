@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/devsy-org/devsy-provider-terraform/cmd"
+	"github.com/devsy-org/providers/terraform/cmd"
 )
 
 func main() {

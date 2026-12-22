@@ -4,8 +4,8 @@ import (
 	"context"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-kubernetes/pkg/kubernetes"
-	"github.com/devsy-org/devsy-provider-kubernetes/pkg/options"
+	"github.com/devsy-org/providers/kubernetes/pkg/kubernetes"
+	"github.com/devsy-org/providers/kubernetes/pkg/options"
 	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/spf13/cobra"
 )

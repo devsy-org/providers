@@ -5,7 +5,7 @@ import (
 	"math/big"
 	"testing"
 
-	_ "github.com/devsy-org/devsy-provider-ssh/e2e/tests/integration"
+	_ "github.com/devsy-org/providers/ssh/e2e/tests/integration"
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 )

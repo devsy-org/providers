@@ -1,6 +1,6 @@
 package main
 
-import "github.com/devsy-org/devsy-provider-aws/cmd"
+import "github.com/devsy-org/providers/aws/cmd"
 
 func main() {
 	cmd.Execute()

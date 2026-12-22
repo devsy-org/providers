@@ -1,8 +1,8 @@
 package cmd
 
 import (
-	"github.com/devsy-org/devsy-provider-orbstack/pkg/options"
-	"github.com/devsy-org/devsy-provider-orbstack/pkg/orb"
+	"github.com/devsy-org/providers/orbstack/pkg/options"
+	"github.com/devsy-org/providers/orbstack/pkg/orb"
 	"github.com/spf13/cobra"
 )
 

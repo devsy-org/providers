@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/devsy-org/devsy-provider-terraform/pkg/options"
+	"github.com/devsy-org/providers/terraform/pkg/options"
 	"github.com/devsy-org/devsy/pkg/client"
 	"github.com/devsy-org/devsy/pkg/config"
 	"github.com/devsy-org/devsy/pkg/ssh"

@@ -5,7 +5,7 @@ package e2e
 import (
 	"testing"
 
-	_ "github.com/devsy-org/devsy-provider-orbstack/e2e/tests/integration"
+	_ "github.com/devsy-org/providers/orbstack/e2e/tests/integration"
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 )

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/devsy-org/devsy-provider-kubernetes/cmd"
+	"github.com/devsy-org/providers/kubernetes/cmd"
 )
 
 func main() {

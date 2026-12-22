@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-kubernetes/pkg/kubernetes"
-	options2 "github.com/devsy-org/devsy-provider-kubernetes/pkg/options"
+	"github.com/devsy-org/providers/kubernetes/pkg/kubernetes"
+	options2 "github.com/devsy-org/providers/kubernetes/pkg/options"
 	. "github.com/onsi/ginkgo/v2" //nolint:staticcheck // ginkgo/gomega convention
 	. "github.com/onsi/gomega"    //nolint:staticcheck // ginkgo/gomega convention
 	v1 "k8s.io/api/core/v1"

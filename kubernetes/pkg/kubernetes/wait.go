@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-kubernetes/pkg/throttledlogger"
+	"github.com/devsy-org/providers/kubernetes/pkg/throttledlogger"
 	"github.com/devsy-org/devsy/pkg/command"
 	"github.com/devsy-org/devsy/pkg/log"
 	corev1 "k8s.io/api/core/v1"

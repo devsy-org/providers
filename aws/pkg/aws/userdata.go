@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 
-	"github.com/devsy-org/devsy-provider-aws/pkg/options"
+	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/ssh"
 )
 

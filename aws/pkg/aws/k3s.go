@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"al.essio.dev/pkg/shellescape"
-	"github.com/devsy-org/devsy-provider-aws/pkg/options"
+	"github.com/devsy-org/providers/aws/pkg/options"
 )
 
 const k3sReadyLog = "/var/log/devsy-k3s-install.log"

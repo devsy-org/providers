@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-ssh/pkg/ssh"
+	"github.com/devsy-org/providers/ssh/pkg/ssh"
 	"github.com/spf13/cobra"
 )
 

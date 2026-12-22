@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/devsy-org/devsy-provider-dockerless/cmd"
+	"github.com/devsy-org/providers/dockerless/cmd"
 )
 
 // binDir is where the embedded rootless networking helpers are extracted at

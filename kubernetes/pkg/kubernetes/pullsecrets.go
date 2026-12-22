@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/devsy-org/devsy-provider-kubernetes/pkg/docker"
+	"github.com/devsy-org/providers/kubernetes/pkg/docker"
 	"github.com/devsy-org/devsy/pkg/log"
 	k8sv1 "k8s.io/api/core/v1"
 )

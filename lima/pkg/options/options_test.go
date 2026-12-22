@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/devsy-org/devsy-provider-lima/pkg/runtime"
+	"github.com/devsy-org/providers/lima/pkg/runtime"
 )
 
 func TestResolveTemplateOverrideWins(t *testing.T) {

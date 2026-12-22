@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-orbstack
+module github.com/devsy-org/providers/orbstack
 
 go 1.26.10
 

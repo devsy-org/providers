@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-civo/pkg/civo"
+	"github.com/devsy-org/providers/civo/pkg/civo"
 	"github.com/spf13/cobra"
 )
 

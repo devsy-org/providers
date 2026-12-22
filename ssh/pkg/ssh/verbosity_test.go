@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/devsy-org/devsy-provider-ssh/pkg/options"
+	"github.com/devsy-org/providers/ssh/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
 )
 

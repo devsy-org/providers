@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-dockerless
+module github.com/devsy-org/providers/dockerless
 
 go 1.26.10
 

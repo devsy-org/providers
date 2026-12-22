@@ -1,6 +1,6 @@
 package main
 
-import "github.com/devsy-org/devsy-provider-ecs/cmd"
+import "github.com/devsy-org/providers/ecs/cmd"
 
 // Injected at build time via goreleaser ldflags.
 var (

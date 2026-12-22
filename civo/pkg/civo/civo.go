@@ -5,7 +5,7 @@ import (
 	"os"
 
 	"github.com/civo/civogo"
-	"github.com/devsy-org/devsy-provider-civo/pkg/options"
+	"github.com/devsy-org/providers/civo/pkg/options"
 	"github.com/devsy-org/devsy/pkg/client"
 	"github.com/pkg/errors"
 )

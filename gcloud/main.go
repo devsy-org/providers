@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/devsy-org/devsy-provider-gcloud/cmd"
+	"github.com/devsy-org/providers/gcloud/cmd"
 )
 
 func main() {

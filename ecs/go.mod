@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-ecs
+module github.com/devsy-org/providers/ecs
 
 go 1.26.10
 

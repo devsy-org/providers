@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-gcloud
+module github.com/devsy-org/providers/gcloud
 
 go 1.26.10
 

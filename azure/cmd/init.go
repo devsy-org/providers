@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
-	"github.com/devsy-org/devsy-provider-azure/pkg/options"
+	"github.com/devsy-org/providers/azure/pkg/options"
 	"github.com/spf13/cobra"
 )
 

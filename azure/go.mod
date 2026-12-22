@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-azure
+module github.com/devsy-org/providers/azure
 
 go 1.26.10
 

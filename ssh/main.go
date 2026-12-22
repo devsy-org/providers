@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/devsy-org/devsy-provider-ssh/cmd"
+	"github.com/devsy-org/providers/ssh/cmd"
 )
 
 func main() {

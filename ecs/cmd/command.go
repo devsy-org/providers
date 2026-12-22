@@ -4,8 +4,8 @@ import (
 	"context"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-ecs/pkg/ecs"
-	"github.com/devsy-org/devsy-provider-ecs/pkg/options"
+	"github.com/devsy-org/providers/ecs/pkg/ecs"
+	"github.com/devsy-org/providers/ecs/pkg/options"
 	"github.com/spf13/cobra"
 )
 

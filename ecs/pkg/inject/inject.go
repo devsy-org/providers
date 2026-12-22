@@ -8,7 +8,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/devsy-org/devsy-provider-ecs/pkg/version"
+	"github.com/devsy-org/providers/ecs/pkg/version"
 )
 
 //go:embed inject.sh

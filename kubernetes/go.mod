@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-kubernetes
+module github.com/devsy-org/providers/kubernetes
 
 go 1.26.10
 

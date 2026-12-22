@@ -9,7 +9,7 @@ import (
 	goruntime "runtime"
 	"strings"
 
-	"github.com/devsy-org/devsy-provider-lima/pkg/runtime"
+	"github.com/devsy-org/providers/lima/pkg/runtime"
 )
 
 type Options struct {

@@ -3,7 +3,7 @@ package cmd
 import (
 	"context"
 
-	"github.com/devsy-org/devsy-provider-azure/pkg/azure"
+	"github.com/devsy-org/providers/azure/pkg/azure"
 	"github.com/spf13/cobra"
 )
 

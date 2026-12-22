@@ -1,8 +1,8 @@
 package cmd
 
 import (
-	"github.com/devsy-org/devsy-provider-lima/pkg/lima"
-	"github.com/devsy-org/devsy-provider-lima/pkg/options"
+	"github.com/devsy-org/providers/lima/pkg/lima"
+	"github.com/devsy-org/providers/lima/pkg/options"
 	"github.com/spf13/cobra"
 )
 

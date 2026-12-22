@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:best-practices", "helpers:pinGitHubActionDigests"],
+  "schedule": ["* 0-5 * * 1"],
+  "minimumReleaseAge": "30 days",
+  "automergeStrategy": "squash",
+  "dependencyDashboard": false,
+  "prConcurrentLimit": 3,
+  "postUpdateOptions": ["gomodTidy"],
+  "packageRules": [
+    {
+      "matchManagers": ["github-actions"],
+      "automerge": true
+    },
+    {
+      "matchManagers": ["gomod"],
+      "groupName": "Go dependencies",
+      "matchUpdateTypes": ["minor", "patch"]
+    }
+  ]
+}

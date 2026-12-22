@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-ssh/pkg/options"
+	"github.com/devsy-org/providers/ssh/pkg/options"
 	cryptossh "golang.org/x/crypto/ssh"
 )
 

@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-terraform
+module github.com/devsy-org/providers/terraform
 
 go 1.26.10
 

@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-lima
+module github.com/devsy-org/providers/lima
 
 go 1.26.10
 

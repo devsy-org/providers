@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/devsy-org/devsy-provider-aws/pkg/options"
+	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
 )
 

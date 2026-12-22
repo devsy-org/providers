@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-aws
+module github.com/devsy-org/providers/aws
 
 go 1.26.10
 

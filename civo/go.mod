@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-civo
+module github.com/devsy-org/providers/civo
 
 go 1.26.10
 

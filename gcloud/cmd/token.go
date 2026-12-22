@@ -4,7 +4,7 @@ import (
 	"context"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-gcloud/pkg/gcloud"
+	"github.com/devsy-org/providers/gcloud/pkg/gcloud"
 	"github.com/spf13/cobra"
 )
 

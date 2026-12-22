@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/devsy-org/devsy-provider-aws/pkg/options"
+	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/stretchr/testify/assert"
 )
 

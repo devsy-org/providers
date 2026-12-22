@@ -1,6 +1,6 @@
 package main
 
-import "github.com/devsy-org/devsy-provider-azure/cmd"
+import "github.com/devsy-org/providers/azure/cmd"
 
 func main() {
 	cmd.Execute()

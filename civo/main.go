@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/devsy-org/devsy-provider-civo/cmd"
+	"github.com/devsy-org/providers/civo/cmd"
 )
 
 func main() {

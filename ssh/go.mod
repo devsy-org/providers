@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-ssh
+module github.com/devsy-org/providers/ssh
 
 go 1.26.10
 

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/devsy-org/devsy-provider-digitalocean/pkg/digitalocean"
-	"github.com/devsy-org/devsy-provider-digitalocean/pkg/options"
+	"github.com/devsy-org/providers/digitalocean/pkg/digitalocean"
+	"github.com/devsy-org/providers/digitalocean/pkg/options"
 	"github.com/devsy-org/devsy/pkg/ssh"
 	"github.com/digitalocean/godo"
 	"github.com/spf13/cobra"

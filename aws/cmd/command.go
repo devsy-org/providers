@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-aws/pkg/aws"
-	"github.com/devsy-org/devsy-provider-aws/pkg/options"
+	"github.com/devsy-org/providers/aws/pkg/aws"
+	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/devsy/pkg/ssh"
 	"github.com/spf13/cobra"

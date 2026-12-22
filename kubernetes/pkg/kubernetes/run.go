@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	optionspkg "github.com/devsy-org/devsy-provider-kubernetes/pkg/options"
+	optionspkg "github.com/devsy-org/providers/kubernetes/pkg/options"
 	"github.com/devsy-org/devsy/pkg/devcontainer/config"
 	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/devsy-org/devsy/pkg/log"

@@ -3,7 +3,7 @@ package cmd
 import (
 	"context"
 
-	"github.com/devsy-org/devsy-provider-terraform/pkg/terraform"
+	"github.com/devsy-org/providers/terraform/pkg/terraform"
 	"github.com/spf13/cobra"
 )
 

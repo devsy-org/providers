@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-ssh/pkg/options"
+	"github.com/devsy-org/providers/ssh/pkg/options"
 )
 
 func TestRemoteExecShellRoundTrip(t *testing.T) {

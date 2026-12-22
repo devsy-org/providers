@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/devsy-org/devsy-provider-ssh/pkg/options"
+	"github.com/devsy-org/providers/ssh/pkg/options"
 	"github.com/kballard/go-shellquote"
 )
 

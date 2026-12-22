@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-digitalocean
+module github.com/devsy-org/providers/digitalocean
 
 go 1.26.10
 

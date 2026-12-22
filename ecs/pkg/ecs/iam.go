@@ -8,7 +8,7 @@ import (
 
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
-	"github.com/devsy-org/devsy-provider-ecs/pkg/options"
+	"github.com/devsy-org/providers/ecs/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
 )
 

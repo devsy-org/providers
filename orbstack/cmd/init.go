@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/devsy-org/devsy-provider-orbstack/pkg/options"
+	"github.com/devsy-org/providers/orbstack/pkg/options"
 	"github.com/spf13/cobra"
 )
 

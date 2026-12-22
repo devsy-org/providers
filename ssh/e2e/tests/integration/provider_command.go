@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/devsy-org/devsy-provider-ssh/e2e/qualification"
+	"github.com/devsy-org/providers/ssh/e2e/qualification"
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 )

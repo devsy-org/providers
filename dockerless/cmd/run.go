@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-dockerless/pkg/dockerless"
-	"github.com/devsy-org/devsy-provider-dockerless/pkg/options"
+	"github.com/devsy-org/providers/dockerless/pkg/dockerless"
+	"github.com/devsy-org/providers/dockerless/pkg/options"
 	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/spf13/cobra"
 )

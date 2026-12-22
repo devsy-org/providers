@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-aws/pkg/aws"
+	"github.com/devsy-org/providers/aws/pkg/aws"
 	"github.com/devsy-org/devsy/pkg/log"
 	"go.uber.org/zap/zapcore"
 )
