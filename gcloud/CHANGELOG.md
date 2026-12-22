@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.29](https://github.com/devsy-org/devsy-provider-gcloud/compare/v1.2.28...v1.2.29) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#13](https://github.com/devsy-org/devsy-provider-gcloud/issues/13)) ([d805255](https://github.com/devsy-org/devsy-provider-gcloud/commit/d805255f90d9a62b5ec854ba7ef2e4e1845f101c))
+
 ## [1.2.28](https://github.com/devsy-org/devsy-provider-gcloud/compare/v1.2.27...v1.2.28) (2026-12-16)
 
 
