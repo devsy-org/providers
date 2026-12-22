@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.22](https://github.com/devsy-org/devsy-provider-civo/compare/v1.1.21...v1.1.22) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#11](https://github.com/devsy-org/devsy-provider-civo/issues/11)) ([8a4b385](https://github.com/devsy-org/devsy-provider-civo/commit/8a4b385707d46b1baae816ab65f082838430ec31))
+
 ## [1.1.21](https://github.com/devsy-org/devsy-provider-civo/compare/v1.1.20...v1.1.21) (2026-10-23)
 
 

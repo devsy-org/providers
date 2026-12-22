@@ -135,10 +135,11 @@ func buildProvider(cfg *buildConfig) (Provider, error) {
 		return Provider{}, err
 	}
 	return Provider{
-		Name:         providerName,
-		Version:      cfg.version,
-		Description:  "Devsy on Terraform",
-		Icon:         "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/images/terraform.svg",
+		Name:        providerName,
+		Version:     cfg.version,
+		Description: "Devsy on Terraform",
+		Icon: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
+			"terraform.svg",
 		OptionGroups: buildOptionGroups(),
 		Options:      buildOptions(),
 		Agent:        buildAgent(),

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/devsy-org/devsy-provider-terraform/compare/v1.1.0...v1.1.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#10](https://github.com/devsy-org/devsy-provider-terraform/issues/10)) ([57589aa](https://github.com/devsy-org/devsy-provider-terraform/commit/57589aa7067b8ea17991b8c08d7d41a9eac96385))
+
 ## [1.1.0](https://github.com/devsy-org/devsy-provider-terraform/compare/v1.0.0...v1.1.0) (2026-06-26)
 
 
