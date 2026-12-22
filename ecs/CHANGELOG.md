@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.3](https://github.com/devsy-org/devsy-provider-ecs/compare/v1.1.2...v1.1.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#11](https://github.com/devsy-org/devsy-provider-ecs/issues/11)) ([3518c2a](https://github.com/devsy-org/devsy-provider-ecs/commit/3518c2a54af26a8e45183ab900f7e053224f3510))
+
 ## [1.1.2](https://github.com/devsy-org/devsy-provider-ecs/compare/v1.1.1...v1.1.2) (2026-10-23)
 
 
