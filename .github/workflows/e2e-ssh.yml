@@ -32,6 +32,7 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: ssh/go.mod
+          cache-dependency-path: ssh/go.sum
 
       - name: install login shells
         run: sudo apt-get update && sudo apt-get install -y bash zsh fish openssh-server
@@ -82,5 +83,6 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
         with:
           go-version-file: ssh/go.mod
+          cache-dependency-path: ssh/go.sum
       - name: test redirected pipe bytes and cancellation
         run: go test ./pkg/ssh -run TestWindows -timeout 60s

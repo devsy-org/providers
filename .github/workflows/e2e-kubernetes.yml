@@ -29,6 +29,7 @@ jobs:
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: kubernetes/go.mod
+          cache-dependency-path: kubernetes/go.sum
 
       - uses: skevetter/setup-kind@7febac2ed35df332069b3bb687c6b1fa00fc0883 # v1.1.0
         with:
