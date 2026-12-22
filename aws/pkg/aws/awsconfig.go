@@ -14,8 +14,8 @@ import (
 	awsConfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
-	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/aws/pkg/options"
 )
 
 // detect if we're in an ec2 instance.

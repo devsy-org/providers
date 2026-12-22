@@ -51,9 +51,13 @@ jobs:
           install-only: true
       - name: Build release artifacts
         run: goreleaser release --snapshot --clean
+      - name: Install login shells
+        if: matrix.provider == 'ssh'
+        run: sudo apt-get update && sudo apt-get install -y zsh fish
       - name: Unit tests
         run: go test $(go list ./... | grep -v '/e2e')
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        if: github.event_name == 'pull_request'
         with:
           version: v2.16.0
           working-directory: ${{ matrix.provider }}
@@ -68,4 +72,4 @@ jobs:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          [[ "$RESULTS" != *failure* && "$RESULTS" != *cancelled* ]]
+          [[ "$RESULTS" =~ ^(success|skipped)([[:space:]](success|skipped))*$ ]]

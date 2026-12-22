@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/devsy-org/providers/ssh/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/ssh/pkg/options"
 )
 
 func TestExternalSSHTraceArgumentsAndStreams(t *testing.T) {

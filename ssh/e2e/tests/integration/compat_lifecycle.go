@@ -115,7 +115,15 @@ line3`)
 		})
 
 		ginkgo.It("should run devsy up", func() {
-			cmd := exec.Command("bin/devsy", "workspace", "up", "--ide=none", "../")
+			cmd := exec.Command(
+				"bin/devsy",
+				"workspace",
+				"up",
+				"--ide=none",
+				"--id",
+				"devsy-provider-ssh",
+				"../",
+			)
 			err := cmd.Run()
 			framework.ExpectNoError(err)
 		})

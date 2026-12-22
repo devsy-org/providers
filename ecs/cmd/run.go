@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/devsy-org/providers/ecs/pkg/ecs"
 	"github.com/devsy-org/providers/ecs/pkg/options"
-	"github.com/devsy-org/devsy/pkg/driver"
 	"github.com/spf13/cobra"
 )
 

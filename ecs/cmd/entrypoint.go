@@ -7,9 +7,9 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/devsy-org/providers/ecs/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
 	sshserver "github.com/devsy-org/devsy/pkg/ssh/server"
+	"github.com/devsy-org/providers/ecs/pkg/options"
 	"github.com/spf13/cobra"
 )
 

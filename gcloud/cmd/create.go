@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"cloud.google.com/go/compute/apiv1/computepb"
+	"github.com/devsy-org/devsy/pkg/ssh"
 	"github.com/devsy-org/providers/gcloud/pkg/gcloud"
 	"github.com/devsy-org/providers/gcloud/pkg/options"
-	"github.com/devsy-org/devsy/pkg/ssh"
 	"github.com/spf13/cobra"
 )
 

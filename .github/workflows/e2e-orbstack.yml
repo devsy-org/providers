@@ -1,0 +1,46 @@
+name: E2E orbstack
+
+on:
+  push:
+    branches: [main]
+    paths: [orbstack/**, .github/workflows/e2e-orbstack.yml]
+  pull_request:
+    paths: [orbstack/**, .github/workflows/e2e-orbstack.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-orbstack-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: Integration (no machine)
+    # The provider binary is darwin-only, so the suite runs on macOS.
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: orbstack
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: setup Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version-file: orbstack/go.mod
+          cache-dependency-path: orbstack/go.sum
+
+      - name: install goreleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+          workdir: orbstack
+
+      - name: integration tests
+        working-directory: orbstack/e2e
+        run: go test -tags=e2e -v -ginkgo.v -timeout 3600s --ginkgo.label-filter=integration

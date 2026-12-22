@@ -5,8 +5,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zapcore"

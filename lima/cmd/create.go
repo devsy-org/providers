@@ -3,9 +3,9 @@ package cmd
 import (
 	"context"
 
+	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/providers/lima/pkg/lima"
 	"github.com/devsy-org/providers/lima/pkg/options"
-	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/spf13/cobra"
 )
 

@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/devsy-org/providers/aws/pkg/aws"
-	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/devsy/pkg/ssh"
+	"github.com/devsy-org/providers/aws/pkg/aws"
+	"github.com/devsy-org/providers/aws/pkg/options"
 	"github.com/spf13/cobra"
 	gossh "golang.org/x/crypto/ssh"
 )
