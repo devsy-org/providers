@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.31](https://github.com/devsy-org/devsy-provider-digitalocean/compare/v1.1.30...v1.1.31) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#11](https://github.com/devsy-org/devsy-provider-digitalocean/issues/11)) ([9d59b85](https://github.com/devsy-org/devsy-provider-digitalocean/commit/9d59b8597f18f93c2f6b24feee3e58d5ac283920))
+
 ## [1.1.30](https://github.com/devsy-org/devsy-provider-digitalocean/compare/v1.1.29...v1.1.30) (2026-12-09)
 
 
