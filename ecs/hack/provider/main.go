@@ -139,11 +139,13 @@ func buildProvider(cfg *buildConfig) Provider {
 		Name:        providerName,
 		Version:     cfg.version,
 		Description: "Devsy on ECS",
-		Icon:        "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/images/aws.svg",
-		IconDark:    "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/images/aws_white.svg",
-		Home:        "https://github.com/devsy-org/devsy",
-		Options:     buildOptions(),
-		Agent:       buildAgent(cfg),
+		Icon: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
+			"aws.svg",
+		IconDark: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
+			"aws.svg",
+		Home:    "https://github.com/devsy-org/devsy",
+		Options: buildOptions(),
+		Agent:   buildAgent(cfg),
 		Exec: map[string]string{
 			"command": "\"${DEVSY}\" helper sh -c \"${COMMAND}\"",
 		},
