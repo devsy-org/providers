@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.1](https://github.com/devsy-org/devsy-provider-dockerless/compare/v2.1.0...v2.1.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* correct broken provider icon URLs ([#10](https://github.com/devsy-org/devsy-provider-dockerless/issues/10)) ([af4cef3](https://github.com/devsy-org/devsy-provider-dockerless/commit/af4cef35fe9307656c80debbb32d33e4015371a7))
+
 ## [2.1.0](https://github.com/devsy-org/devsy-provider-dockerless/compare/v2.0.0...v2.1.0) (2026-06-26)
 
 
