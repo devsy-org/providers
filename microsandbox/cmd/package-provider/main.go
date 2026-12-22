@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/distribution"
+	"github.com/devsy-org/providers/microsandbox/internal/distribution"
 )
 
 func main() {

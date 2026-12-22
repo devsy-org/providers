@@ -17,20 +17,21 @@ func TestVerifyReleaseSource(t *testing.T) {
 	git := func(args ...string) string { return testGit(t, args...) }
 	write := func(name, value string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		writeSourceFile(t, filepath.Join(dir, name), value)
 	}
 	git("init", "-q")
-	write("CHANGELOG.md", "before")
+	write("docker-sandbox/CHANGELOG.md", "before")
 	write(".release-please-manifest.json", "before")
-	write("other", "before")
+	write("docker-sandbox/other", "before")
 	git("add", ".")
 	git("-c", "commit.gpgsign=false", "commit", "-qm", "candidate")
 	candidate := git("rev-parse", "HEAD")
-	write("CHANGELOG.md", "after")
+	write("docker-sandbox/CHANGELOG.md", "after")
 	git("add", ".")
 	git("-c", "commit.gpgsign=false", "commit", "-qm", "metadata")
+	write("ssh/CHANGELOG.md", "another provider")
+	git("add", ".")
+	git("-c", "commit.gpgsign=false", "commit", "-qm", "another provider")
 	release := git("rev-parse", "HEAD")
 	if err := verifyReleaseSource(candidate, release); err != nil {
 		t.Fatal(err)
@@ -38,7 +39,7 @@ func TestVerifyReleaseSource(t *testing.T) {
 	if err := verifyReleaseSource(release, candidate); err == nil {
 		t.Fatal("accepted non-ancestor")
 	}
-	write("other", "after")
+	write("docker-sandbox/other", "after")
 	git("add", ".")
 	git("-c", "commit.gpgsign=false", "commit", "-qm", "other")
 	if err := verifyReleaseSource(candidate, git("rev-parse", "HEAD")); err == nil {
@@ -50,13 +51,13 @@ func TestVerifyReleaseSource(t *testing.T) {
 func testReleaseDeletions(t *testing.T, candidate, release string) {
 	git := func(args ...string) string { return testGit(t, args...) }
 	git("reset", "--hard", release)
-	git("mv", "CHANGELOG.md", "renamed")
+	git("mv", "docker-sandbox/CHANGELOG.md", "docker-sandbox/renamed")
 	git("-c", "commit.gpgsign=false", "commit", "-qm", "rename")
 	if err := verifyReleaseSource(candidate, git("rev-parse", "HEAD")); err == nil {
 		t.Fatal("accepted rename")
 	}
 	git("reset", "--hard", release)
-	git("rm", "CHANGELOG.md")
+	git("rm", "docker-sandbox/CHANGELOG.md")
 	git("-c", "commit.gpgsign=false", "commit", "-qm", "delete")
 	if err := verifyReleaseSource(candidate, git("rev-parse", "HEAD")); err == nil {
 		t.Fatal("accepted deletion")
@@ -80,8 +81,8 @@ func TestVerifyReleaseSourceRejectsTreeAndHistoryChanges(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_EMAIL", "test@example.com")
 	git := func(args ...string) string { return testGit(t, args...) }
 	git("init", "-q")
-	writeSourceFile(t, "CHANGELOG.md", "original")
-	writeSourceFile(t, "other", "target")
+	writeSourceFile(t, "docker-sandbox/CHANGELOG.md", "original")
+	writeSourceFile(t, "docker-sandbox/other", "target")
 	git("add", ".")
 	git("-c", "commit.gpgsign=false", "commit", "-qm", "candidate")
 	candidate := git("rev-parse", "HEAD")
@@ -92,15 +93,15 @@ func TestVerifyReleaseSourceRejectsTreeAndHistoryChanges(t *testing.T) {
 		name   string
 		change func()
 	}{
-		{"added file", func() { writeSourceFile(t, "new", "new"); git("add", "new") }},
-		{"mode change", func() { git("update-index", "--chmod=+x", "CHANGELOG.md") }},
+		{"added file", func() { writeSourceFile(t, "docker-sandbox/new", "new"); git("add", "docker-sandbox/new") }},
+		{"mode change", func() { git("update-index", "--chmod=+x", "docker-sandbox/CHANGELOG.md") }},
 		{"symlink swap", func() {
-			blob := git("hash-object", "-w", "other")
-			git("update-index", "--cacheinfo", "120000", blob, "CHANGELOG.md")
+			blob := git("hash-object", "-w", "docker-sandbox/other")
+			git("update-index", "--cacheinfo", "120000", blob, "docker-sandbox/CHANGELOG.md")
 		}},
 		{
 			"type change",
-			func() { git("update-index", "--cacheinfo", "160000", candidate, "CHANGELOG.md") },
+			func() { git("update-index", "--cacheinfo", "160000", candidate, "docker-sandbox/CHANGELOG.md") },
 		},
 		{"empty diff", func() {}},
 	}
@@ -115,8 +116,8 @@ func TestVerifyReleaseSourceRejectsTreeAndHistoryChanges(t *testing.T) {
 		})
 	}
 	git("reset", "--hard", candidate)
-	writeSourceFile(t, "CHANGELOG.md", "updated")
-	git("add", "CHANGELOG.md")
+	writeSourceFile(t, "docker-sandbox/CHANGELOG.md", "updated")
+	git("add", "docker-sandbox/CHANGELOG.md")
 	tree := git("write-tree")
 	side := git("commit-tree", tree, "-p", candidate, "-m", "side")
 	merge := git("commit-tree", tree, "-p", candidate, "-p", side, "-m", "merge")
@@ -127,6 +128,9 @@ func TestVerifyReleaseSourceRejectsTreeAndHistoryChanges(t *testing.T) {
 
 func writeSourceFile(t *testing.T, name, content string) {
 	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(name), 0o750); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}

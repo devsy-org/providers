@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 	"github.com/devsy-org/devsy/logging"
 )
 

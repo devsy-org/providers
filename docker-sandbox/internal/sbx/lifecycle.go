@@ -3,7 +3,7 @@ package sbx
 import (
 	"strconv"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/config"
+	"github.com/devsy-org/providers/docker-sandbox/internal/config"
 )
 
 func CreateArgs(name string, spec config.Spec) []string {

@@ -8,7 +8,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 )
 
 func stringFields(data []byte, lenient bool, names ...string) (map[string]string, error) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/distribution"
+	"github.com/devsy-org/providers/docker-sandbox/internal/distribution"
 )
 
 func main() { os.Exit(run()) }

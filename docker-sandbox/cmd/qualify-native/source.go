@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/qualify"
+	"github.com/devsy-org/providers/docker-sandbox/internal/qualify"
 )
 
 func output(name string, args ...string) ([]byte, error) {
@@ -105,6 +105,8 @@ func verifyReleaseSource(candidate, release string) error {
 		candidate,
 		release,
 		"--",
+		":(top)docker-sandbox",
+		":(top).release-please-manifest.json",
 	)
 	if err != nil {
 		return err
@@ -131,5 +133,5 @@ func verifyReleaseDiff(diff []byte) error {
 
 func validReleaseChange(entry []string, path string) bool {
 	return len(entry) == 5 && entry[0] == ":100644" && entry[1] == "100644" && entry[4] == "M" &&
-		(path == ".release-please-manifest.json" || path == "CHANGELOG.md")
+		(path == ".release-please-manifest.json" || path == "docker-sandbox/CHANGELOG.md")
 }

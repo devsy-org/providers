@@ -10,8 +10,8 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/config"
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/msb"
+	"github.com/devsy-org/providers/microsandbox/internal/config"
+	"github.com/devsy-org/providers/microsandbox/internal/msb"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )
 

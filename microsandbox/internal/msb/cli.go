@@ -105,7 +105,7 @@ func (c Client) Find(ctx context.Context, sandbox string) (*Info, error) {
 		}
 		return nil, fmt.Errorf(
 			"%w; msb version %s; report incompatible inspect output at "+
-				"https://github.com/devsy-org/devsy-provider-microsandbox/issues",
+				"https://github.com/devsy-org/providers/issues",
 			err,
 			version,
 		)

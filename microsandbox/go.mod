@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-microsandbox
+module github.com/devsy-org/providers/microsandbox
 
 go 1.26.12
 

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/state"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/state"
 )
 
 func (p Provider) Status(ctx context.Context) (string, error) {

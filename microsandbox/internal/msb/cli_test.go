@@ -77,7 +77,7 @@ func (s *clientSuite) TestFindStates() {
 				s.ErrorContains(err, "microsandbox 0.7.2")
 				s.ErrorContains(
 					err,
-					"https://github.com/devsy-org/devsy-provider-microsandbox/issues",
+					"https://github.com/devsy-org/providers/issues",
 				)
 				s.Nil(info)
 			default:

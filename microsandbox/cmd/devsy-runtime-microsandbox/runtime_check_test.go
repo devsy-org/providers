@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/config"
+	"github.com/devsy-org/providers/microsandbox/internal/config"
 	"github.com/stretchr/testify/require"
 	microsandbox "github.com/superradcompany/microsandbox/sdk/go"
 )

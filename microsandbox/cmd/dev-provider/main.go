@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/distribution"
+	"github.com/devsy-org/providers/microsandbox/internal/distribution"
 )
 
 func main() {

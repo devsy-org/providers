@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/msb"
+	"github.com/devsy-org/providers/microsandbox/internal/msb"
 )
 
 const statPolicyOption = "MICROSANDBOX_WORKSPACE_STAT_VIRTUALIZATION"

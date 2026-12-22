@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/msb"
+	"github.com/devsy-org/providers/microsandbox/internal/msb"
 	"github.com/stretchr/testify/suite"
 )
 

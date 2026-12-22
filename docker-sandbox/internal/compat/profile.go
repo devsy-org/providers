@@ -18,7 +18,7 @@ import (
 //go:embed profile.json
 var profileFS embed.FS
 
-const IssuesURL = "https://github.com/devsy-org/devsy-provider-docker-sandbox/issues"
+const IssuesURL = "https://github.com/devsy-org/providers/issues"
 
 const (
 	ShellSettingSchema          = "effective-shell-setting"

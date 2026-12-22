@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/config"
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/msb"
+	"github.com/devsy-org/providers/microsandbox/internal/config"
+	"github.com/devsy-org/providers/microsandbox/internal/msb"
 	"github.com/devsy-org/devsy-runtime-sdk/conformance"
 	"github.com/devsy-org/devsy-runtime-sdk/runtimev1"
 	"github.com/stretchr/testify/require"

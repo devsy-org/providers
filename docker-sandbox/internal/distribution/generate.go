@@ -16,7 +16,7 @@ import (
 	"slices"
 	"text/template"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 )
 
 //go:embed provider.yaml.tmpl

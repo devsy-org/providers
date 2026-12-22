@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 )
 
 func Watch(parent context.Context, path string) (context.Context, func() error, error) {

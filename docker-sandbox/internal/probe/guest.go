@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/config"
+	"github.com/devsy-org/providers/docker-sandbox/internal/config"
 )
 
 type Check struct {

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 )
 
 func readMeasuredFixture(t *testing.T, name string) []byte {

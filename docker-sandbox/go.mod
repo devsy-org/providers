@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-docker-sandbox
+module github.com/devsy-org/providers/docker-sandbox
 
 go 1.26.12
 

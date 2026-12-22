@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/config"
+	"github.com/devsy-org/providers/docker-sandbox/internal/config"
 )
 
 func TestDurableJournalAndAttempts(t *testing.T) {

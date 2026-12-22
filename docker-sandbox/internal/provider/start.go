@@ -5,8 +5,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/compat"
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/state"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
+	"github.com/devsy-org/providers/docker-sandbox/internal/state"
 )
 
 func (p Provider) Start(ctx context.Context) (result error) {

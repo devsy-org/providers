@@ -4,7 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
-	"github.com/devsy-org/devsy-provider-docker-sandbox/internal/config"
+	"github.com/devsy-org/providers/docker-sandbox/internal/config"
 )
 
 func Token() (string, error) {

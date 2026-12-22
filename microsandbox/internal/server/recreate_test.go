@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/devsy-org/devsy-provider-microsandbox/internal/msb"
+	"github.com/devsy-org/providers/microsandbox/internal/msb"
 	"github.com/devsy-org/devsy-runtime-sdk/runtimev1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
