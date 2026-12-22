@@ -109,7 +109,7 @@ jobs:
           cache-dependency-path: docker-sandbox/go.sum
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: provider-release-${{ needs.resolve.outputs.tag }}
+          name: docker-sandbox-release-${{ needs.resolve.outputs.tag }}
           path: docker-sandbox/dist
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:

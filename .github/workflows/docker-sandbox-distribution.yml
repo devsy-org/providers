@@ -86,7 +86,7 @@ jobs:
           sha256sum --check checksums.txt
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: provider-release-${{ inputs.version }}
+          name: docker-sandbox-release-${{ inputs.version }}
           path: dist/*
           if-no-files-found: error
   install:
@@ -124,7 +124,7 @@ jobs:
           go-version-file: devsy/go.mod
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: provider-release-${{ inputs.version }}
+          name: docker-sandbox-release-${{ inputs.version }}
           path: dist
       - name: Verify native Devsy parser, alias, downloader and rejection
         working-directory: devsy
