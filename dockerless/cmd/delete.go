@@ -1,0 +1,41 @@
+package cmd
+
+import (
+	"context"
+
+	"github.com/devsy-org/devsy-provider-dockerless/pkg/dockerless"
+	"github.com/devsy-org/devsy-provider-dockerless/pkg/options"
+	"github.com/spf13/cobra"
+)
+
+// DeleteCmd holds the cmd flags.
+type DeleteCmd struct{}
+
+// NewDeleteCmd defines a command.
+func NewDeleteCmd() *cobra.Command {
+	cmd := &DeleteCmd{}
+	deleteCmd := &cobra.Command{
+		Use:   "delete",
+		Short: "Delete a container",
+		RunE: func(_ *cobra.Command, args []string) error {
+			options, err := options.FromEnv()
+			if err != nil {
+				return err
+			}
+
+			return cmd.Run(context.Background(), options)
+		},
+	}
+
+	return deleteCmd
+}
+
+// Run runs the command logic.
+func (cmd *DeleteCmd) Run(ctx context.Context, options *options.Options) error {
+	dockerlessProvider, err := dockerless.NewProvider(ctx, options)
+	if err != nil {
+		return err
+	}
+
+	return dockerlessProvider.Delete(ctx, options.DevContainerID)
+}
