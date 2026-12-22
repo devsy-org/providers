@@ -112,12 +112,10 @@ CI builds and tests the executable natively on linux/amd64, linux/arm64, darwin/
 
 ### Releases
 
-Releases use Release Please (`release-please-config.json`), run from the `Release Please` job in `.github/workflows/ci.yml` after `CI Success` passes on `main`.
+Releases use Release Please with the root `release-please-config.json` in `devsy-org/providers`, run by `.github/workflows/release.yml` on `main`.
 
-- Release Please opens a release PR with only version metadata (`.release-please-manifest.json`) and changelog (`CHANGELOG.md`) updates. The `Lint` job rejects any other file in that PR.
-- The bot enables auto-merge on the release PR, and it merges after applicable CI passes. This is intended. Do not request Greptile or CodeRabbit reviews for these PRs or treat skipped reviews as blockers. Verify the merged commit message like any other squash merge.
-- Merging the release PR creates a draft release and tag. The `Release assets` workflow (`.github/workflows/release.yml`) builds and verifies all native assets from the tagged commit, then publishes. Never publish a draft with incomplete assets.
-- A release behind the current latest is published without being marked latest.
-- To recover a failure, rerun the `Release assets` workflow with the tag. For an already published release, it downloads the assets and verifies checksums and the regenerated provider manifest without uploading or publishing again.
+- Release Please opens a release PR that updates `.release-please-manifest.json` and `microsandbox/CHANGELOG.md`, and it is merged automatically.
+- `microsandbox-release.yml` then builds and verifies all native assets from the tagged commit and publishes them to `devsy-org/devsy-provider-microsandbox`.
+- To recover a failure, dispatch `Release` with the provider and version. An already published release is verified without uploading again.
 
-Do not edit or clear the body of a release PR. Release Please reads the body to create the release, and a cleared body makes it skip the release. Keep the squash commit body empty with `--body ''` on `gh pr merge`, not by editing the PR body. CodeRabbit skipping a bot authored release PR is expected and does not block it when the required checks pass.
+Do not edit or clear the body of a release PR. Release Please reads the body to create the release, and a cleared body makes it skip the release.

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 	"github.com/devsy-org/devsy/logging"
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 )
 
 const (

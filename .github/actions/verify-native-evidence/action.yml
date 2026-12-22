@@ -1,9 +1,14 @@
 name: Verify native evidence
 description: Verify reviewed local qualification evidence
+inputs:
+  source:
+    description: docker-sandbox module directory
+    required: true
 runs:
   using: composite
   steps:
     - shell: bash
+      working-directory: ${{ inputs.source }}
       run: |
         if [[ -z "$NATIVE_EVIDENCE" ]]; then
           echo 'Native evidence is absent. Run mise run qualify:native on the maintainer Mac at the release PR base commit, store the reviewed file in repository variable SBX_NATIVE_EVIDENCE, then re-run the Release evidence job or all failed jobs.' >&2

@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       releases: ${{ steps.releases.outputs.releases }}
+      docker-sandbox: ${{ steps.releases.outputs.docker-sandbox }}
+      microsandbox: ${{ steps.releases.outputs.microsandbox }}
     steps:
       - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         id: app-token
@@ -39,19 +41,24 @@ jobs:
         env:
           OUTPUTS: ${{ toJSON(steps.release.outputs) }}
         run: |
-          echo "releases=$(jq -c '[(.paths_released // "[]" | fromjson)[] as $p | {provider: $p, version: .[$p + "--version"]}]' <<<"$OUTPUTS")" >>"$GITHUB_OUTPUT"
+          all="$(jq -c '[(.paths_released // "[]" | fromjson)[] as $p | {provider: $p, version: .[$p + "--version"]}]' <<<"$OUTPUTS")"
+          echo "releases=$(jq -c 'map(select(.provider != "docker-sandbox" and .provider != "microsandbox"))' <<<"$all")" >>"$GITHUB_OUTPUT"
+          for p in docker-sandbox microsandbox; do
+              echo "$p=$(jq -r --arg p "$p" '.[] | select(.provider == $p) | .version' <<<"$all")" >>"$GITHUB_OUTPUT"
+          done
       - if: steps.release.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           GH_REPO: ${{ github.repository }}
           PRS: ${{ steps.release.outputs.prs }}
         run: |
-          jq -r '.[].number' <<<"$PRS" | xargs -r -I{} gh pr merge --auto --squash {}
+          jq -r '.[] | select(.headBranchName | endswith("--components--docker-sandbox") | not) | .number' <<<"$PRS" | xargs -r -I{} gh pr merge --auto --squash {}
 
   publish:
     needs: release-please
     if: >-
-      always() && (github.event_name == 'workflow_dispatch' ||
+      always() && ((github.event_name == 'workflow_dispatch' &&
+      inputs.provider != 'docker-sandbox' && inputs.provider != 'microsandbox') ||
       (needs.release-please.result == 'success' && needs.release-please.outputs.releases != '[]'))
     strategy:
       fail-fast: false
@@ -83,3 +90,23 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PROVIDER: ${{ matrix.provider }}
           VERSION: ${{ matrix.version }}
+
+  docker-sandbox:
+    needs: release-please
+    if: >-
+      always() && ((github.event_name == 'workflow_dispatch' && inputs.provider == 'docker-sandbox') ||
+      (needs.release-please.result == 'success' && needs.release-please.outputs.docker-sandbox != ''))
+    uses: ./.github/workflows/docker-sandbox-release.yml
+    with:
+      version: ${{ github.event_name == 'workflow_dispatch' && inputs.version || needs.release-please.outputs.docker-sandbox }}
+    secrets: inherit
+
+  microsandbox:
+    needs: release-please
+    if: >-
+      always() && ((github.event_name == 'workflow_dispatch' && inputs.provider == 'microsandbox') ||
+      (needs.release-please.result == 'success' && needs.release-please.outputs.microsandbox != ''))
+    uses: ./.github/workflows/microsandbox-release.yml
+    with:
+      version: ${{ github.event_name == 'workflow_dispatch' && inputs.version || needs.release-please.outputs.microsandbox }}
+    secrets: inherit

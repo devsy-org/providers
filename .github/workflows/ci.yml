@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       providers: ${{ steps.changed.outputs.providers }}
+      generic: ${{ steps.changed.outputs.generic }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -25,16 +26,19 @@ jobs:
       - id: changed
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: echo "providers=$(scripts/changed.sh "$BASE")" >>"$GITHUB_OUTPUT"
+        run: |
+          providers="$(scripts/changed.sh "$BASE")"
+          echo "providers=$providers" >>"$GITHUB_OUTPUT"
+          echo "generic=$(jq -c '. - ["docker-sandbox", "microsandbox"]' <<<"$providers")" >>"$GITHUB_OUTPUT"
 
   check:
     name: ${{ matrix.provider }}
     needs: changes
-    if: needs.changes.outputs.providers != '[]'
+    if: needs.changes.outputs.generic != '[]'
     strategy:
       fail-fast: false
       matrix:
-        provider: ${{ fromJSON(needs.changes.outputs.providers) }}
+        provider: ${{ fromJSON(needs.changes.outputs.generic) }}
     runs-on: ${{ matrix.provider == 'orbstack' && 'macos-26' || 'ubuntu-latest' }}
     defaults:
       run:
@@ -63,9 +67,19 @@ jobs:
           working-directory: ${{ matrix.provider }}
           only-new-issues: true
 
+  docker-sandbox:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.providers), 'docker-sandbox')
+    uses: ./.github/workflows/docker-sandbox-ci.yml
+
+  microsandbox:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.providers), 'microsandbox')
+    uses: ./.github/workflows/microsandbox-ci.yml
+
   success:
     name: CI Success
-    needs: [changes, check]
+    needs: [changes, check, docker-sandbox, microsandbox]
     if: always()
     runs-on: ubuntu-latest
     steps:

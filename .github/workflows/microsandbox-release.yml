@@ -1,0 +1,93 @@
+name: microsandbox release
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version, for example 1.2.3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: microsandbox-release
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/microsandbox-v$VERSION" --jq .sha)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.resolve.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          jq -e --arg version "$VERSION" '.microsandbox == $version' .release-please-manifest.json
+  distribution:
+    needs: resolve
+    uses: ./.github/workflows/microsandbox-distribution.yml
+    with:
+      version: ${{ needs.resolve.outputs.tag }}
+      ref: ${{ needs.resolve.outputs.sha }}
+  publish:
+    needs: [resolve, distribution]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        id: app-token
+        with:
+          app-id: ${{ secrets.DEVSY_GITHUB_APP_ID }}
+          private-key: ${{ secrets.DEVSY_GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: devsy-provider-microsandbox
+          permission-contents: write
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: provider-release-${{ needs.resolve.outputs.tag }}
+          path: dist
+      - env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: devsy-org/devsy-provider-microsandbox
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          (cd dist && sha256sum --check checksums.txt && test -s provider.yaml)
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "$TAG" \
+              --notes "Built from https://github.com/devsy-org/providers/releases/tag/microsandbox-v$VERSION"
+          fi
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == false ]]; then
+            remote="$(mktemp -d)"
+            trap 'rm -rf "$remote"' EXIT
+            gh release download "$TAG" --dir "$remote" --pattern '*'
+            for file in dist/*; do cmp "$file" "$remote/$(basename "$file")"; done
+            exit 0
+          fi
+          gh release upload "$TAG" dist/* --clobber
+          gh release edit "$TAG" --draft=false --latest

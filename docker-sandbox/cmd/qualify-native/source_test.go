@@ -93,8 +93,14 @@ func TestVerifyReleaseSourceRejectsTreeAndHistoryChanges(t *testing.T) {
 		name   string
 		change func()
 	}{
-		{"added file", func() { writeSourceFile(t, "docker-sandbox/new", "new"); git("add", "docker-sandbox/new") }},
-		{"mode change", func() { git("update-index", "--chmod=+x", "docker-sandbox/CHANGELOG.md") }},
+		{
+			"added file",
+			func() { writeSourceFile(t, "docker-sandbox/new", "new"); git("add", "docker-sandbox/new") },
+		},
+		{
+			"mode change",
+			func() { git("update-index", "--chmod=+x", "docker-sandbox/CHANGELOG.md") },
+		},
 		{"symlink swap", func() {
 			blob := git("hash-object", "-w", "docker-sandbox/other")
 			git("update-index", "--cacheinfo", "120000", blob, "docker-sandbox/CHANGELOG.md")

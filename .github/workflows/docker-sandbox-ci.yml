@@ -1,0 +1,117 @@
+name: docker-sandbox CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docker-sandbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: docker-sandbox/go.mod
+          cache-dependency-path: docker-sandbox/go.sum
+      - run: go test -race ./...
+      - run: go vet ./...
+      - name: Build native candidate
+        shell: bash
+        run: go build -o "$RUNNER_TEMP/provider${{ runner.os == 'Windows' && '.exe' || '' }}" ./cmd/devsy-provider-docker-sandbox
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: docker-sandbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify generated release changes
+        if: github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main--components--docker-sandbox'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changes="$(mktemp)"
+          trap 'rm -f "$changes"' EXIT
+          git diff --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changes"
+          test -s "$changes"
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              .release-please-manifest.json|docker-sandbox/CHANGELOG.md) ;;
+              *) printf 'Unexpected release file: %s\n' "$path" >&2; exit 1 ;;
+            esac
+          done < "$changes"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: docker-sandbox/go.mod
+          cache-dependency-path: docker-sandbox/go.sum
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          version: v2.16.0
+          working-directory: docker-sandbox
+  distribution:
+    uses: ./.github/workflows/docker-sandbox-distribution.yml
+    with:
+      version: v0.0.0-ci
+      core_ref: ${{ vars.SBX_DISTRIBUTION_CORE_REF || '0cc91ca17e7f276f47c1bc90cf26f7ce7428e71b' }}
+  release-evidence:
+    name: Release evidence
+    if: github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main--components--docker-sandbox'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_COMMIT: ${{ github.event.pull_request.head.sha }}
+      NATIVE_EVIDENCE: ${{ vars.SBX_NATIVE_EVIDENCE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: docker-sandbox/go.mod
+          cache-dependency-path: docker-sandbox/go.sum
+      - name: Resolve release inputs
+        shell: bash
+        working-directory: docker-sandbox
+        run: |
+          core_tag="$(jq -er .minimum_devsy_version internal/compat/profile.json)"
+          [[ "$core_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]
+          test "$(gh api "repos/devsy-org/devsy/releases/tags/$core_tag" --jq '.draft == false')" = true
+          core_object="$(gh api "repos/devsy-org/devsy/git/ref/tags/$core_tag" --jq .object.sha)"
+          core_type="$(gh api "repos/devsy-org/devsy/git/ref/tags/$core_tag" --jq .object.type)"
+          if [[ "$core_type" == tag ]]; then
+            core_type="$(gh api "repos/devsy-org/devsy/git/tags/$core_object" --jq .object.type)"
+            core_object="$(gh api "repos/devsy-org/devsy/git/tags/$core_object" --jq .object.sha)"
+          fi
+          test "$core_type" = commit
+          [[ "$core_object" =~ ^[0-9a-f]{40}$ ]]
+          test "$(gh api "repos/devsy-org/devsy/git/commits/$core_object" --jq '.verification.verified')" = true
+          version="v$(jq -er '.["docker-sandbox"]' ../.release-please-manifest.json)"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "CORE_REF=$core_object" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/verify-native-evidence
+        with:
+          source: docker-sandbox
