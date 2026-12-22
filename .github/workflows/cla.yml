@@ -6,11 +6,7 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
 
-permissions:
-  actions: write
-  contents: read
-  pull-requests: write
-  statuses: write
+permissions: {}
 
 jobs:
   cla:
@@ -29,8 +25,11 @@ jobs:
           private-key: ${{ secrets.DEVSY_GITHUB_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }},cla-signatures
+          permission-actions: write
+          permission-contents: write
+          permission-pull-requests: write
 
-      - uses: devsy-org/cla-assistant-action@1ade0f6dcd26d78d80006efc5c5d8b3c535e68c2 # v2.6.3
+      - uses: devsy-org/cla-assistant-action@6fad3b885507882678a7103701857bfe5d8d82fc # v2.6.7
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           PERSONAL_ACCESS_TOKEN: ${{ steps.app-token.outputs.token }}

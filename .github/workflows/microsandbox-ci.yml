@@ -1,0 +1,105 @@
+name: microsandbox CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: microsandbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: microsandbox/go.mod
+          cache-dependency-path: microsandbox/go.sum
+      - run: go test -race ./...
+      - run: go vet ./...
+      - name: Build and smoke-test plugin entry point
+        shell: bash
+        run: |
+          go build -ldflags '-X main.version=ci' -o "$RUNNER_TEMP/runtime.exe" ./cmd/devsy-runtime-microsandbox
+          "$RUNNER_TEMP/runtime.exe" --version | tee "$RUNNER_TEMP/version.txt"
+          expected='devsy-runtime-microsandbox ci'
+          actual="$(cat "$RUNNER_TEMP/version.txt")"
+          test "$actual" = "$expected"
+          if "$RUNNER_TEMP/runtime.exe" serve; then
+            echo 'Serving without the plugin handshake must be rejected.' >&2
+            exit 1
+          fi
+  relocation:
+    name: Pinned runtime relocation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: microsandbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: microsandbox/go.mod
+          cache-dependency-path: microsandbox/go.sum
+      - name: Build candidate adapter
+        run: go build -ldflags '-X main.version=ci' -o "$RUNNER_TEMP/devsy-runtime-microsandbox" ./cmd/devsy-runtime-microsandbox
+      - name: Verify pinned archive and relocated runtime
+        env:
+          DEVSY_QUALIFY_RUNTIME: "1"
+          DEVSY_ADAPTER_BINARY: ${{ runner.temp }}/devsy-runtime-microsandbox
+        run: go test -count=1 -timeout 10m ./cmd/devsy-runtime-microsandbox -run '^TestRelocatedPinnedRuntime$'
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: microsandbox
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify generated release changes
+        if: github.event_name == 'pull_request' && github.head_ref == 'release-please--branches--main--components--microsandbox'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changes="$(mktemp)"
+          trap 'rm -f "$changes"' EXIT
+          git diff --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changes"
+          test -s "$changes"
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              .release-please-manifest.json|microsandbox/CHANGELOG.md) ;;
+              *) printf 'Unexpected release file: %s\n' "$path" >&2; exit 1 ;;
+            esac
+          done < "$changes"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: microsandbox/go.mod
+          cache-dependency-path: microsandbox/go.sum
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          version: v2.16.0
+          working-directory: microsandbox
+  distribution:
+    uses: ./.github/workflows/microsandbox-distribution.yml
+    with:
+      version: v0.0.0-ci

@@ -8,11 +8,13 @@ Source for the external [Devsy](https://github.com/devsy-org/devsy) providers. E
 | [azure](./azure) | [devsy-provider-azure](https://github.com/devsy-org/devsy-provider-azure/releases) |
 | [civo](./civo) | [devsy-provider-civo](https://github.com/devsy-org/devsy-provider-civo/releases) |
 | [digitalocean](./digitalocean) | [devsy-provider-digitalocean](https://github.com/devsy-org/devsy-provider-digitalocean/releases) |
+| [docker-sandbox](./docker-sandbox) | [devsy-provider-docker-sandbox](https://github.com/devsy-org/devsy-provider-docker-sandbox/releases) |
 | [dockerless](./dockerless) | [devsy-provider-dockerless](https://github.com/devsy-org/devsy-provider-dockerless/releases) |
 | [ecs](./ecs) | [devsy-provider-ecs](https://github.com/devsy-org/devsy-provider-ecs/releases) |
 | [gcloud](./gcloud) | [devsy-provider-gcloud](https://github.com/devsy-org/devsy-provider-gcloud/releases) |
 | [kubernetes](./kubernetes) | [devsy-provider-kubernetes](https://github.com/devsy-org/devsy-provider-kubernetes/releases) |
 | [lima](./lima) | [devsy-provider-lima](https://github.com/devsy-org/devsy-provider-lima/releases) |
+| [microsandbox](./microsandbox) | [devsy-provider-microsandbox](https://github.com/devsy-org/devsy-provider-microsandbox/releases) |
 | [orbstack](./orbstack) | [devsy-provider-orbstack](https://github.com/devsy-org/devsy-provider-orbstack/releases) |
 | [ssh](./ssh) | [devsy-provider-ssh](https://github.com/devsy-org/devsy-provider-ssh/releases) |
 | [terraform](./terraform) | [devsy-provider-terraform](https://github.com/devsy-org/devsy-provider-terraform/releases) |

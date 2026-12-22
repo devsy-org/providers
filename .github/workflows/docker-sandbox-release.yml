@@ -1,0 +1,175 @@
+name: docker-sandbox release
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version, for example 1.2.3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-sandbox-release
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      core_ref: ${{ steps.core.outputs.ref }}
+      core_tag: ${{ steps.core.outputs.tag }}
+    steps:
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/docker-sandbox-v$VERSION" --jq .sha)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.resolve.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: core
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.resolve.outputs.tag }}
+          RELEASE_SHA: ${{ steps.resolve.outputs.sha }}
+        working-directory: docker-sandbox
+        run: |
+          CORE_TAG="$(jq -er .minimum_devsy_version internal/compat/profile.json)"
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+          jq -e --arg version "${VERSION#v}" '.["docker-sandbox"] == $version' ../.release-please-manifest.json
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$RELEASE_SHA" --jq '.verification.verified')" = true
+          [[ "$CORE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]
+          test "$CORE_TAG" = "$(jq -r .minimum_devsy_version internal/compat/profile.json)"
+          test "$(gh api "repos/devsy-org/devsy/releases/tags/$CORE_TAG" --jq '.draft == false')" = true
+          core_object="$(gh api "repos/devsy-org/devsy/git/ref/tags/$CORE_TAG" --jq .object.sha)"
+          core_type="$(gh api "repos/devsy-org/devsy/git/ref/tags/$CORE_TAG" --jq .object.type)"
+          if [[ "$core_type" == tag ]]; then
+            core_type="$(gh api "repos/devsy-org/devsy/git/tags/$core_object" --jq .object.type)"
+            core_object="$(gh api "repos/devsy-org/devsy/git/tags/$core_object" --jq .object.sha)"
+          fi
+          test "$core_type" = commit
+          CORE_REF="$core_object"
+          [[ "$CORE_REF" =~ ^[0-9a-f]{40}$ ]]
+          test "$(gh api "repos/devsy-org/devsy/git/commits/$CORE_REF" --jq '.verification.verified')" = true
+          echo "ref=$CORE_REF" >> "$GITHUB_OUTPUT"
+          echo "tag=$CORE_TAG" >> "$GITHUB_OUTPUT"
+  distribution:
+    needs: resolve
+    uses: ./.github/workflows/docker-sandbox-distribution.yml
+    with:
+      version: ${{ needs.resolve.outputs.tag }}
+      core_ref: ${{ needs.resolve.outputs.core_ref }}
+      ref: ${{ needs.resolve.outputs.sha }}
+  qualification:
+    needs: resolve
+    uses: ./.github/workflows/docker-sandbox-qualification.yml
+    with:
+      version: ${{ needs.resolve.outputs.tag }}
+      core_ref: ${{ needs.resolve.outputs.core_ref }}
+      ref: ${{ needs.resolve.outputs.sha }}
+  publish:
+    needs: [resolve, distribution, qualification]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        id: app-token
+        with:
+          app-id: ${{ secrets.DEVSY_GITHUB_APP_ID }}
+          private-key: ${{ secrets.DEVSY_GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: devsy-provider-docker-sandbox
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: docker-sandbox/go.mod
+          cache-dependency-path: docker-sandbox/go.sum
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: provider-release-${{ needs.resolve.outputs.tag }}
+          path: docker-sandbox/dist
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: qualified-native-evidence
+          path: docker-sandbox/dist
+      - name: Verify released manifest and profile
+        working-directory: docker-sandbox
+        run: |
+          test -s dist/provider.yaml
+          test -s dist/checksums.txt
+          test -s dist/compatibility-profile.json
+          cmp internal/compat/profile.json dist/compatibility-profile.json
+          (cd dist && sha256sum --check checksums.txt)
+      - name: Produce version-specific release notes
+        working-directory: docker-sandbox
+        env:
+          VERSION: ${{ needs.resolve.outputs.tag }}
+          CORE_REF: ${{ needs.resolve.outputs.core_ref }}
+          CORE_TAG: ${{ needs.resolve.outputs.core_tag }}
+          EVIDENCE_FILE: dist/native-evidence.json
+        run: |
+          test -s "$EVIDENCE_FILE"
+          {
+            printf 'Docker Sandboxes provider %s\n\n' "$VERSION"
+            printf 'Required Devsy core release: %s (%s)\n\n' "$CORE_TAG" "$CORE_REF"
+            printf 'Natively qualified hosts. The maintainer qualified each one locally on a real VM, not in CI. Each line gives the SHA-256 of the captured native test log:\n'
+            jq -r '.hosts[] | "- \(.host): sbx client \(.client_version), daemon \(.daemon_version), qualified locally by the maintainer, log sha256 \(.local_run.log_sha256)"' "$EVIDENCE_FILE"
+            printf '\nBuilt and unit-tested only, with no native qualification evidence. These hosts run with a warning:\n'
+            jq -r '["linux/amd64", "linux/arm64", "darwin/arm64", "windows/amd64"] - .qualified_hosts | .[] | "- " + .' internal/compat/profile.json
+            printf '\nThe manifest includes all four hosts. Install sbx and sign in separately. Deleting a default workspace machine removes all guest data, including named volumes.\n'
+          } > dist/RELEASE_NOTES.txt
+      - name: Publish complete release assets
+        working-directory: docker-sandbox
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_REPO: devsy-org/devsy-provider-docker-sandbox
+          VERSION: ${{ needs.resolve.outputs.tag }}
+          CORE_TAG: ${{ needs.resolve.outputs.core_tag }}
+        run: |
+          verify_assets() {
+            local expected actual
+            expected="$(printf '%s\n' dist/* | sed 's|^dist/||' | LC_ALL=C sort)"
+            actual="$(gh release view "$VERSION" --json assets --jq '.assets[].name' | LC_ALL=C sort)"
+            test "$actual" = "$expected"
+          }
+          if ! gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release create "$VERSION" --draft --title "$VERSION" --notes-file dist/RELEASE_NOTES.txt
+          fi
+          if [[ "$(gh release view "$VERSION" --json isDraft --jq .isDraft)" == false ]]; then
+            verify_assets
+            remote="$(mktemp -d)"
+            trap 'rm -rf "$remote"' EXIT
+            gh release download "$VERSION" --dir "$remote" --pattern '*'
+            for file in dist/*; do cmp "$file" "$remote/$(basename "$file")"; done
+            exit 0
+          fi
+          gh release upload "$VERSION" dist/* --clobber
+          verify_assets
+          flags=(--latest)
+          if [[ "$CORE_TAG" == *-* ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release edit "$VERSION" --draft=false --notes-file dist/RELEASE_NOTES.txt "${flags[@]}"

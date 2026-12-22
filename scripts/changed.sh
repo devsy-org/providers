@@ -7,7 +7,7 @@ if [[ -z "$base" ]] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
     selected="$all"
 else
     changed="$(git diff --name-only "$base"...HEAD)"
-    if grep -qE '^(\.github/workflows/|scripts/|\.golangci\.yaml)' <<<"$changed"; then
+    if grep -qE '^(\.github/(workflows|actions)/|scripts/|\.golangci\.yaml)' <<<"$changed"; then
         selected="$all"
     else
         selected="$(for p in $all; do if grep -q "^$p/" <<<"$changed"; then echo "$p"; fi; done)"
