@@ -1,0 +1,59 @@
+package cmd
+
+import (
+	"context"
+	"time"
+
+	"github.com/devsy-org/devsy-provider-digitalocean/pkg/digitalocean"
+	"github.com/devsy-org/devsy-provider-digitalocean/pkg/options"
+	"github.com/devsy-org/devsy/pkg/client"
+	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/spf13/cobra"
+)
+
+// StopCmd holds the cmd flags
+type StopCmd struct{}
+
+// NewStopCmd defines a command
+func NewStopCmd() *cobra.Command {
+	cmd := &StopCmd{}
+	stopCmd := &cobra.Command{
+		Use:   "stop",
+		Short: "Stop an instance",
+		RunE: func(_ *cobra.Command, args []string) error {
+			options, err := options.FromEnv(false)
+			if err != nil {
+				return err
+			}
+
+			return cmd.Run(context.Background(), options)
+		},
+	}
+
+	return stopCmd
+}
+
+// Run runs the command logic
+func (cmd *StopCmd) Run(ctx context.Context, options *options.Options) error {
+	digitalOceanClient := digitalocean.NewDigitalOcean(options.Token)
+	err := digitalOceanClient.Stop(ctx, options.MachineID)
+	if err != nil {
+		return err
+	}
+
+	// wait until stopped
+	for {
+		status, err := digitalOceanClient.Status(ctx, options.MachineID)
+		if err != nil {
+			log.Errorf("Error retrieving droplet status: %v", err)
+			break
+		} else if status == client.StatusStopped {
+			break
+		}
+
+		// make sure we don't spam
+		time.Sleep(time.Second)
+	}
+
+	return nil
+}
