@@ -77,5 +77,6 @@
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true
     }
-  }
+  },
+  "bootstrap-sha": "88ea60abb3d92b286154832d8064b02ce074f6eb"
 }
