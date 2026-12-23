@@ -69,6 +69,23 @@ jobs:
           working-directory: ${{ matrix.provider }}
           args: --new-from-merge-base=origin/${{ github.base_ref }}
 
+  harvester-windows:
+    name: harvester (windows)
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.providers), 'harvester')
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: harvester
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: harvester/go.mod
+          cache-dependency-path: harvester/go.sum
+      - name: Unit tests
+        run: go test ./...
+
   docker-sandbox:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.providers), 'docker-sandbox')
@@ -81,7 +98,7 @@ jobs:
 
   success:
     name: CI Success
-    needs: [changes, check, docker-sandbox, microsandbox]
+    needs: [changes, check, harvester-windows, docker-sandbox, microsandbox]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -1,4 +1,4 @@
-module github.com/devsy-org/devsy-provider-harvester
+module github.com/devsy-org/providers/harvester
 
 go 1.26.0
 
