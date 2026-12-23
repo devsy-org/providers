@@ -31,7 +31,7 @@ func (c Client) Execute(ctx context.Context, name string, req ExecRequest) (code
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		err = errors.Join(err, sandbox.Detach(cleanup))
+		err = errors.Join(err, sandbox.Detach(cleanup), sandbox.Close())
 		if err != nil {
 			code = 0
 		}

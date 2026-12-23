@@ -3,6 +3,7 @@ package msb
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"runtime"
@@ -139,7 +140,7 @@ func testRealEOFCancellation(ctx context.Context, t *testing.T, name string) {
 	t.Helper()
 	sandbox, err := connectGuest(ctx, name)
 	require.NoError(t, err)
-	defer func() { require.NoError(t, sandbox.Detach(ctx)) }()
+	defer func() { require.NoError(t, errors.Join(sandbox.Detach(ctx), sandbox.Close())) }()
 	stream, err := sandbox.ExecStream(
 		ctx,
 		"/bin/sleep",
