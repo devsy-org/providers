@@ -9,6 +9,17 @@ import (
 	"strings"
 )
 
+func cloudInitUserData(c config) (string, error) {
+	data, err := resolveUserData(c)
+	if err != nil || c.SSHMode != sshModeManaged || data == "" || c.CloudInitProfile != "" {
+		return data, err
+	}
+	if !strings.Contains(data, publicKeyMarker) {
+		return "", errors.New("HARVESTER_SSH_MODE=managed needs " + publicKeyMarker + " in the custom cloud-init where the public key belongs")
+	}
+	return strings.ReplaceAll(data, publicKeyMarker, c.SSHPublicKey), nil
+}
+
 // Source contents are never included in errors or normal provider output.
 func resolveUserData(c config) (string, error) {
 	sources := 0
