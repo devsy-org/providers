@@ -263,7 +263,7 @@ func (p Provider) unsettled(r state.Record) error {
 		return e
 	}
 	for _, a := range attempts {
-		if a.Generation == r.Generation {
+		if a.Generation == r.Generation && a.Kind != kindCommand {
 			return compat.Fail(
 				codeUncleanAttempt,
 				"attempt %s (%s) requires exact acknowledgement",

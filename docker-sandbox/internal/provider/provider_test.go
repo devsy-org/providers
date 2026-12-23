@@ -593,8 +593,8 @@ func TestStatusWithActiveSessionAndOrphanedAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	status, err = p.Status(context.Background())
-	if status != "" || errorCode(err) != codeUncleanAttempt {
-		t.Fatalf("orphaned session status = %q, %v", status, err)
+	if err != nil || status != testStatusRunning {
+		t.Fatalf("orphaned command status = %q, %v", status, err)
 	}
 }
 
@@ -844,7 +844,7 @@ func TestBeginDoesNotPersistTransitionWhenDrainFails(t *testing.T) {
 	defer func() { _ = closeLock(lease) }()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	sessions, err := p.begin(ctx, &r, transition{"deleting", phaseDeleted, kindDelete, "rm"})
+	sessions, err := p.begin(ctx, &r, transition{stepDeleting, phaseDeleted, kindDelete, "rm"})
 	if sessions != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("failed drain returned lock %v, error %v", sessions, err)
 	}
@@ -879,7 +879,7 @@ func TestBeginPreservesUnsettledOperationAndIntent(t *testing.T) {
 		Generation:    r.Generation,
 		SandboxName:   r.SandboxName,
 		Epoch:         r.Epoch,
-		Kind:          kindCommand,
+		Kind:          "run",
 		Phase:         phaseStarted,
 		Outcome:       outcomeUnknown,
 	}
@@ -1192,5 +1192,34 @@ func TestCheckSpecAcceptsExistingMachineBelowCreateMinimum(t *testing.T) {
 	p.Config = changed
 	if e = p.checkSpec(r); e == nil || !strings.Contains(e.Error(), "E_CONFIG_DRIFT") {
 		t.Fatalf("got %v, want E_CONFIG_DRIFT for a real size change", e)
+	}
+}
+
+const stepDeleting = "deleting"
+
+func TestKilledCommandDoesNotBlockLifecycle(t *testing.T) {
+	for _, phase := range []string{"admitted", phaseStarted} {
+		t.Run(phase, func(t *testing.T) {
+			p := localProvider(t)
+			p.Profile = simulatedProfile(t)
+			r, err := state.New(p.Identity, config.Spec{CPUs: 1})
+			requireNoError(t, err)
+			r.Phase, r.DesiredState, r.Operation = phaseReady, stateRunning, nil
+			requireNoError(t, p.Store.Save(r))
+			id, err := state.Token()
+			requireNoError(t, err)
+			requireNoError(t, p.Store.SaveAttempt(state.Attempt{
+				SchemaVersion: 1, AttemptID: id, MachineKey: r.MachineKey,
+				Generation: r.Generation, SandboxName: r.SandboxName, Epoch: r.Epoch,
+				Kind: kindCommand, Phase: phase, Outcome: outcomeUnknown,
+			}))
+			sessions, err := p.begin(
+				context.Background(),
+				&r,
+				transition{"deleting", phaseDeleted, kindDelete, "rm"},
+			)
+			requireNoError(t, err)
+			requireNoError(t, closeLock(sessions))
+		})
 	}
 }
