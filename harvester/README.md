@@ -47,6 +47,14 @@ For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundle
 
 Alternatively, provide one complete cloud-init source through `HARVESTER_CLOUD_INIT_TEMPLATE`, `HARVESTER_USER_DATA_FILE`, or `HARVESTER_USER_DATA`. Custom sources must configure the guest SSH key and the container runtime. VM image, resource, network, and cloud-init changes apply to new VMs; existing VMs are not reconfigured.
 
+KubeVirt accepts at most 2 KiB of inline user data. The provider compresses larger custom cloud-init with gzip, which cloud-init reads directly. `init` and `create` fail before a disk is made if the result is still over 2 KiB.
+
+The provider waits for the guest IP, SSH and the container runtime for 90 seconds with custom cloud-init and 15 minutes with a bundled profile. For a slow first boot, raise it:
+
+```sh
+devsy provider set harvester -o HARVESTER_GUEST_READY_TIMEOUT=5m
+```
+
 ## SSH keys
 
 In `manual` mode, the default, the client uses your SSH configuration, `HARVESTER_SSH_KEY_PATH` and `HARVESTER_SSH_FLAGS`. Quote values that contain spaces in the flags, for example `-i "C:\Users\A B\.ssh\key"`.
