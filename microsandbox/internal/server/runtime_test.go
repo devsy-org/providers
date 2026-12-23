@@ -77,14 +77,14 @@ func (s *runtimeSuite) TestPreflightVersionScope() {
 		StatVirtualization: msb.StatOff,
 		HostPermissions:    msb.HostPrivate,
 	}
-	s.client.version = "msb 0.7.12"
+	s.client.version = "msb 0.8.6"
 	_, err = s.runtime.ProvisioningPreflight(
 		context.Background(),
 		&runtimev1.ProvisioningPreflightRequest{},
 	)
 	s.Equal(codes.FailedPrecondition, status.Code(err))
-	s.ErrorContains(err, "MicroSandbox v0.7.13 or newer is required; found v0.7.12")
-	s.client.version = "msb 0.7.13"
+	s.ErrorContains(err, "MicroSandbox v0.8.7 or newer is required; found v0.8.6")
+	s.client.version = "msb 0.8.7"
 	_, err = s.runtime.ProvisioningPreflight(
 		context.Background(),
 		&runtimev1.ProvisioningPreflightRequest{},

@@ -18,7 +18,7 @@ import (
 
 func TestRealGuestEOF(t *testing.T) {
 	if os.Getenv("DEVSY_QUALIFY_RUNTIME") != "1" {
-		t.Skip("requires isolated MicroSandbox 0.7.13 runtime pair and DEVSY_QUALIFY_SANDBOX")
+		t.Skip("requires isolated MicroSandbox 0.8.7 runtime pair and DEVSY_QUALIFY_SANDBOX")
 	}
 	name := os.Getenv("DEVSY_QUALIFY_SANDBOX")
 	require.NotEmpty(t, name)

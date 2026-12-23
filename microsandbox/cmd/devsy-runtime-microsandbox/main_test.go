@@ -176,14 +176,14 @@ func (s *entrypointSuite) TestRealPluginHandshakeAndLogs() {
 }
 
 func (s *entrypointSuite) TestRealPluginRejectsOldExecutionBackend() {
-	s.T().Setenv("DEVSY_MSB_ENTRYPOINT_VERSION", "0.7.12")
+	s.T().Setenv("DEVSY_MSB_ENTRYPOINT_VERSION", "0.8.6")
 	client := s.pluginClient()
 	stream, err := client.Exec(s.ctx())
 	s.Require().NoError(err)
 	s.Require().NoError(stream.Send(execStart("echo")))
 	_, err = stream.Recv()
 	s.Equal(codes.FailedPrecondition, status.Code(err))
-	s.ErrorContains(err, "MicroSandbox v0.7.13 or newer is required; found v0.7.12")
+	s.ErrorContains(err, "MicroSandbox v0.8.7 or newer is required; found v0.8.6")
 }
 
 func (s *entrypointSuite) TestRealPluginNativeBackendFailure() {
@@ -383,7 +383,7 @@ func fixtureVersion() string {
 	if version := os.Getenv("DEVSY_MSB_ENTRYPOINT_VERSION"); version != "" {
 		return version
 	}
-	return "0.7.13"
+	return "0.8.7"
 }
 
 func startupFixtureCommand(t *testing.T) *exec.Cmd {
