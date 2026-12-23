@@ -34,9 +34,28 @@ Set options in Devsy Desktop or with `devsy provider set`. See [provider.yaml](p
 | `HARVESTER_NETWORK` | Existing VM network attachment reachable from the client. |
 | `HARVESTER_CPU`, `HARVESTER_MEMORY`, `HARVESTER_DISK` | Resources for new VMs. |
 | `HARVESTER_SSH_USER`, `HARVESTER_SSH_PUBLIC_KEY` | Guest SSH user and public key. |
+| `HARVESTER_SSH_MODE`, `HARVESTER_SSH_KEY_PATH` | Who owns the SSH key, and the private key file in manual mode. |
+| `HARVESTER_CONTAINER_RUNTIME` | `docker` (default) or `podman`. |
 | `HARVESTER_KUBECTL_PATH` | Optional absolute path to a client-side kubectl executable. |
 
-For a fresh Ubuntu 24.04 cloud image, `HARVESTER_CLOUD_INIT_PROFILE=ubuntu-24.04-docker-v1` enables the bundled Docker bootstrap and requires `HARVESTER_SSH_PUBLIC_KEY`. Alternatively, provide one complete cloud-init source through `HARVESTER_CLOUD_INIT_TEMPLATE`, `HARVESTER_USER_DATA_FILE`, or `HARVESTER_USER_DATA`. Custom sources must configure the guest SSH key and Docker. VM image, resource, network, and cloud-init changes apply to new VMs; existing VMs are not reconfigured.
+For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundled profiles. Both need `HARVESTER_SSH_MODE=managed` or a `HARVESTER_SSH_PUBLIC_KEY`.
+
+| Profile | Image | Runtime |
+| --- | --- | --- |
+| `ubuntu-24.04-docker-v1` | Ubuntu 24.04 | Docker with Buildx and Compose |
+| `rocky-9-podman-v1` | Rocky Linux 9 | Rootful Podman, without Compose |
+
+Alternatively, provide one complete cloud-init source through `HARVESTER_CLOUD_INIT_TEMPLATE`, `HARVESTER_USER_DATA_FILE`, or `HARVESTER_USER_DATA`. Custom sources must configure the guest SSH key and the container runtime. VM image, resource, network, and cloud-init changes apply to new VMs; existing VMs are not reconfigured.
+
+## SSH keys
+
+In `manual` mode, the default, the client uses your SSH configuration, `HARVESTER_SSH_KEY_PATH` and `HARVESTER_SSH_FLAGS`. Quote values that contain spaces in the flags, for example `-i "C:\Users\A B\.ssh\key"`.
+
+In `managed` mode the provider generates an Ed25519 key for each new VM under `devsy-harvester/keys` in your user configuration directory, and records its fingerprint on the VM. The key stays on the computer that created the VM and is not part of a Devsy export. It is removed after deletion of the VM and its disks is confirmed. A custom cloud-init source must contain `{{HARVESTER_SSH_PUBLIC_KEY}}` where the public key belongs.
+
+## Podman
+
+The Rocky profile installs Podman and a `/usr/local/bin/devsy-podman` wrapper that runs it through passwordless `sudo`. It also turns off SELinux labelling for containers so that workspace files stay readable, and searches only `docker.io` for unqualified image names. To use Podman with your own cloud-init, set `HARVESTER_CONTAINER_RUNTIME=podman` and provide the same wrapper.
 
 The provider releases include helpers for Linux and macOS on amd64 and arm64, and Windows on amd64. Kubeconfig and SSH key paths refer to the client running Devsy.
 

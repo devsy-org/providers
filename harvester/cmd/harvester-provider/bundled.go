@@ -19,9 +19,13 @@ import (
 //go:embed profiles/ubuntu-24.04-docker-v1.yaml
 var ubuntuDockerProfile string
 
+//go:embed profiles/rocky-9-podman-v1.yaml
+var rockyPodmanProfile string
+
 func renderBundledProfile(c config) (string, error) {
-	if c.CloudInitProfile != "ubuntu-24.04-docker-v1" {
-		return "", errors.New("HARVESTER_CLOUD_INIT_PROFILE must be ubuntu-24.04-docker-v1")
+	source, ok := map[string]string{profileUbuntuDocker: ubuntuDockerProfile, profileRockyPodman: rockyPodmanProfile}[c.CloudInitProfile]
+	if !ok {
+		return "", errors.New("HARVESTER_CLOUD_INIT_PROFILE must be " + profileUbuntuDocker + " or " + profileRockyPodman)
 	}
 	if c.SSHUser == "root" || !regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`).MatchString(c.SSHUser) {
 		return "", errors.New("bundled profile requires a valid non-root HARVESTER_SSH_USER")
@@ -32,7 +36,7 @@ func renderBundledProfile(c config) (string, error) {
 	if !validPublicKey(c.SSHPublicKey) {
 		return "", errors.New("bundled profile requires one valid Ed25519, RSA, or ECDSA HARVESTER_SSH_PUBLIC_KEY")
 	}
-	t, err := template.New("ubuntu-docker").Funcs(template.FuncMap{"quote": strconv.Quote}).Parse(ubuntuDockerProfile)
+	t, err := template.New(c.CloudInitProfile).Funcs(template.FuncMap{"quote": strconv.Quote}).Parse(source)
 	if err != nil {
 		return "", errors.New("invalid embedded cloud-init profile")
 	}

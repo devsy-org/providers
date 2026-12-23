@@ -20,9 +20,11 @@ const commandTimeout = 2 * time.Minute
 
 var errHostKeyVerification = errors.New("SSH host key verification failed; verify the VM's host key before updating its known_hosts entry")
 
-var errBundledBootstrap = errors.New("bundled cloud-init failed; verify this is an Ubuntu 24.04 cloud image and inspect cloud-init status and /var/log/cloud-init-output.log in the guest")
+var errBundledBootstrap = errors.New("bundled cloud-init failed; verify the cloud image matches the profile and inspect cloud-init status and /var/log/cloud-init-output.log in the guest")
 
-type config struct{ Kubeconfig, Context, Namespace, VMName, Image, ImageNS, ImageType, StorageClass, CPU, Memory, Disk, SSHHost, SSHUser, SSHPort, SSHFlags, SSHPublicKey, UserData, UserDataFile, CloudInitTemplate, Network, CloudInitProfile string }
+type config struct {
+	Kubeconfig, Context, Namespace, VMName, Image, ImageNS, ImageType, StorageClass, CPU, Memory, Disk, SSHHost, SSHUser, SSHPort, SSHFlags, SSHPublicKey, UserData, UserDataFile, CloudInitTemplate, Network, CloudInitProfile, SSHMode, SSHKeyPath, ContainerRuntime, identityFile string
+}
 
 func env(n, fallback string) string {
 	if v := os.Getenv(n); v != "" {
@@ -53,7 +55,35 @@ func load() config {
 		CloudInitTemplate: os.Getenv("HARVESTER_CLOUD_INIT_TEMPLATE"),
 		Network:           os.Getenv("HARVESTER_NETWORK"),
 		CloudInitProfile:  os.Getenv("HARVESTER_CLOUD_INIT_PROFILE"),
+		SSHMode:           os.Getenv("HARVESTER_SSH_MODE"),
+		SSHKeyPath:        os.Getenv("HARVESTER_SSH_KEY_PATH"),
+		ContainerRuntime:  os.Getenv("HARVESTER_CONTAINER_RUNTIME"),
 	}
+}
+
+func runtimeName(c config) string {
+	if c.ContainerRuntime == runtimePodman {
+		return "Podman"
+	}
+	return "Docker"
+}
+
+func checkGuestConfig(c config) error {
+	if _, err := containerRuntime(c); err != nil {
+		return err
+	}
+	if err := validateSSH(c); err != nil {
+		return err
+	}
+	if c.SSHMode == sshModeManaged {
+		key, err := temporaryPublicKey()
+		if err != nil {
+			return err
+		}
+		c.SSHPublicKey = key
+	}
+	_, err := cloudInitUserData(c)
+	return err
 }
 
 func checkNetwork(c config) error {
@@ -94,6 +124,14 @@ type metadata struct {
 	Annotations       map[string]string `json:"annotations,omitempty"`
 	DeletionTimestamp string            `json:"deletionTimestamp,omitempty"`
 }
+
+func (m *metadata) annotate(key, value string) {
+	if m.Annotations == nil {
+		m.Annotations = map[string]string{}
+	}
+	m.Annotations[key] = value
+}
+
 type vmVolume struct {
 	Name                  string `json:"name"`
 	PersistentVolumeClaim *struct {
@@ -214,6 +252,9 @@ func buildVMManifest(c config, image imageInfo) (vmManifest, error) {
 	if c.CloudInitProfile != "" {
 		m.Metadata.Annotations = map[string]string{"devsy.sh/cloud-init-profile": c.CloudInitProfile}
 	}
+	if c.ContainerRuntime == runtimePodman {
+		m.Metadata.annotate(runtimeAnnotation, runtimePodman)
+	}
 	m.Spec.RunStrategy = "RerunOnFailure"
 	m.Spec.Template.Metadata = metadata{Labels: map[string]string{"devsy.sh/provider": "harvester"}}
 	domain := &m.Spec.Template.Spec.Domain
@@ -238,7 +279,7 @@ func buildVMManifest(c config, image imageInfo) (vmManifest, error) {
 	}
 	userData := c.UserData
 	if userData == "" && c.SSHPublicKey != "" {
-		userData = "#cloud-config\nusers:\n  - name: " + c.SSHUser + "\n    sudo: ALL=(ALL) NOPASSWD:ALL\n    shell: /bin/bash\n    ssh_authorized_keys:\n      - " + c.SSHPublicKey + "\n"
+		userData = "#cloud-config\nusers:\n  - name: " + strconv.Quote(c.SSHUser) + "\n    sudo: ALL=(ALL) NOPASSWD:ALL\n    shell: /bin/bash\n    ssh_authorized_keys:\n      - " + strconv.Quote(c.SSHPublicKey) + "\n"
 	}
 	if userData != "" {
 		cloudInitData := map[string]string{"userData": userData}
@@ -314,7 +355,7 @@ func statusForVM(s *vmStatus, notFound bool) string {
 	}
 }
 func isNotFoundError(err error) bool {
-	return err != nil && strings.Contains(strings.ToLower(err.Error()), "not found")
+	return err != nil && strings.Contains(err.Error(), "Error from server (NotFound)")
 }
 
 func kubectlPath() string {
@@ -427,8 +468,12 @@ func reuseExistingVM(c *config) (bool, error) {
 	// Bootstrap options apply only at creation. Reattachment follows the VM's
 	// original profile even if the saved provider configuration has changed.
 	c.CloudInitProfile = vm.Metadata.Annotations["devsy.sh/cloud-init-profile"]
-	if c.CloudInitProfile != "" && c.CloudInitProfile != "ubuntu-24.04-docker-v1" {
+	if c.CloudInitProfile != "" && c.CloudInitProfile != profileUbuntuDocker && c.CloudInitProfile != profileRockyPodman {
 		return false, errors.New("existing VM has an unsupported cloud-init profile; use the provider version that created it")
+	}
+	c.ContainerRuntime = vm.Metadata.Annotations[runtimeAnnotation]
+	if c.ContainerRuntime == "" {
+		c.ContainerRuntime = runtimeDocker
 	}
 	progress("Reusing existing virtual machine without changing its VM or disk definitions")
 	if strings.EqualFold(vm.Status.Phase, "Stopped") || strings.EqualFold(vm.Status.Phase, "Halted") {
@@ -485,7 +530,23 @@ func equalQuantity(a, b string) bool {
 
 func provisionVM(c config) error {
 	progress("Resolving cloud-init configuration")
-	userData, err := resolveUserData(c)
+	runtime, err := containerRuntime(c)
+	if err != nil {
+		return err
+	}
+	c.ContainerRuntime = runtime
+	if err := validateSSH(c); err != nil {
+		return err
+	}
+	fingerprint := ""
+	if c.SSHMode == sshModeManaged {
+		key, err := ensureManagedKey(c)
+		if err != nil {
+			return err
+		}
+		c.SSHPublicKey, fingerprint = key.PublicKey, key.Fingerprint
+	}
+	userData, err := cloudInitUserData(c)
 	if err != nil {
 		return err
 	}
@@ -525,11 +586,14 @@ func provisionVM(c config) error {
 	if err != nil {
 		return err
 	}
+	if fingerprint != "" {
+		vm.Metadata.annotate(keyFingerprintAnnotation, fingerprint)
+	}
 	// An intervening create must fail rather than overwrite another VM's spec.
 	return createJSON(c, vm)
 }
 func waitForGuest(c config) error {
-	progress("Waiting for guest IP, SSH and Docker readiness")
+	progress("Waiting for guest IP, SSH and container runtime readiness")
 	ctx, cancel := context.WithTimeout(context.Background(), guestReadyTimeout(c))
 	defer cancel()
 	var lastErr error
@@ -538,14 +602,14 @@ func waitForGuest(c config) error {
 		host, err := sshHostContext(ctx, c)
 		if err == nil {
 			if !ipReported {
-				progress("Guest IP available; checking SSH and Docker")
+				progress("Guest IP available; checking SSH and the container runtime")
 				ipReported = true
 			}
 			probeCtx, probeCancel := context.WithTimeout(ctx, 10*time.Second)
 			err = probeGuest(probeCtx, c, host)
 			probeCancel()
 			if err == nil {
-				progress("SSH and Docker are ready")
+				progress("SSH and " + runtimeName(c) + " are ready")
 				return nil
 			}
 			if errors.Is(err, errHostKeyVerification) || errors.Is(err, errBundledBootstrap) {
@@ -558,31 +622,34 @@ func waitForGuest(c config) error {
 		case <-time.After(2 * time.Second):
 		}
 	}
-	return fmt.Errorf("timed out waiting for SSH and Docker readiness; check that the VM network is reachable from this client and cloud-init installed Docker: %w", lastErr)
+	return fmt.Errorf("timed out waiting for SSH and %[1]s readiness; check that the VM network is reachable from this client and cloud-init installed %[1]s: %[2]w", runtimeName(c), lastErr)
 }
 
 func probeGuest(ctx context.Context, c config, host string) error {
-	alias, err := sshHostKeyAlias(ctx, c)
+	alias, identityFile, err := vmSSHIdentity(ctx, c)
 	if err != nil {
 		return err
 	}
-	probe := "command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1"
-	if c.CloudInitProfile != "" {
-		// A terminal bootstrap error must be visible even when Docker was never
-		// installed. Use only a reserved exit code, never guest log contents.
-		probe = "cloud-init status --wait >/dev/null 2>&1 || exit 42; " + probe + " && systemctl is-active --quiet qemu-guest-agent && docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1"
-	}
+	c.identityFile = identityFile
+	probe := readinessProbe(c)
 	command := sshExecCommand(c, host, alias, probe)
 	cmd := exec.CommandContext(ctx, command.Path, command.Args[1:]...)
 	cmd.WaitDelay = time.Second
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
-		return fmt.Errorf("SSH/Docker probe: %w", ctx.Err())
+		return fmt.Errorf("SSH/%s probe: %w", runtimeName(c), ctx.Err())
 	}
 	if err != nil {
 		var exit *exec.ExitError
-		if c.CloudInitProfile != "" && errors.As(err, &exit) && exit.ExitCode() == 42 {
-			return errBundledBootstrap
+		if errors.As(err, &exit) {
+			switch {
+			case c.CloudInitProfile != "" && exit.ExitCode() == exitBootstrapFailed:
+				return errBundledBootstrap
+			case c.ContainerRuntime == runtimePodman && exit.ExitCode() == exitPodmanMissing:
+				return errPodmanMissing
+			case c.ContainerRuntime == runtimePodman && exit.ExitCode() == exitPodmanFailing:
+				return errPodmanFailing
+			}
 		}
 		if strings.Contains(string(out), "REMOTE HOST IDENTIFICATION HAS CHANGED") || strings.Contains(string(out), "Host key verification failed") {
 			if c.CloudInitProfile != "" {
@@ -591,9 +658,9 @@ func probeGuest(ctx context.Context, c config, host string) error {
 			return fmt.Errorf("%w: %s", errHostKeyVerification, strings.TrimSpace(string(out)))
 		}
 		if c.CloudInitProfile != "" {
-			return fmt.Errorf("SSH/Docker probe failed; inspect guest cloud-init status and /var/log/cloud-init-output.log: %w", err)
+			return fmt.Errorf("SSH/%s probe failed; inspect guest cloud-init status and /var/log/cloud-init-output.log: %w", runtimeName(c), err)
 		}
-		return fmt.Errorf("SSH/Docker probe: %s: %w", strings.TrimSpace(string(out)), err)
+		return fmt.Errorf("SSH/%s probe: %s: %w", runtimeName(c), strings.TrimSpace(string(out)), err)
 	}
 	return nil
 }
@@ -683,33 +750,48 @@ func sshCommand(c config, command string) error {
 	return sshRun(c, host, command)
 }
 func sshRun(c config, host, command string) error {
-	alias, err := sshHostKeyAlias(context.Background(), c)
+	alias, identityFile, err := vmSSHIdentity(context.Background(), c)
 	if err != nil {
 		return err
 	}
+	c.identityFile = identityFile
 	x := sshExecCommand(c, host, alias, command)
 	x.Stdin, x.Stdout, x.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return x.Run()
 }
-func sshHostKeyAlias(ctx context.Context, c config) (string, error) {
-	out, err := kubectlInputContext(ctx, c, nil, "get", "virtualmachine", c.VMName, "-n", c.Namespace, "-o", "jsonpath={.metadata.uid}")
+func vmSSHIdentity(ctx context.Context, c config) (string, string, error) {
+	out, err := kubectlInputContext(ctx, c, nil, "get", "virtualmachine", c.VMName, "-n", c.Namespace, "-o",
+		`jsonpath={.metadata.uid}{"\n"}{.metadata.annotations.devsy\.sh/ssh-key-fingerprint}`)
 	if err != nil {
-		return "", fmt.Errorf("resolve VM identity for SSH: %w", err)
+		return "", "", fmt.Errorf("resolve VM identity for SSH: %w", err)
 	}
-	uid := strings.TrimSpace(string(out))
-	if uid == "" || strings.IndexFunc(uid, func(r rune) bool {
+	uid, fingerprint, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	uid, fingerprint = strings.TrimSpace(uid), strings.TrimSpace(fingerprint)
+	if uid == "" || fingerprint != "" && !strings.HasPrefix(fingerprint, "SHA256:") || strings.IndexFunc(uid, func(r rune) bool {
 		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-'
 	}) >= 0 {
-		return "", errors.New("VM has no valid UID for SSH host key verification")
+		return "", "", errors.New("VM has no valid UID for SSH host key verification")
 	}
-	return "devsy-harvester-" + uid, nil
+	identityFile, err := vmKeyPath(c, fingerprint)
+	if err != nil {
+		return "", "", err
+	}
+	return "devsy-harvester-" + uid, identityFile, nil
 }
 
 func sshExecCommand(c config, host, hostKeyAlias, command string) *exec.Cmd {
 	args := []string{"-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlias=" + hostKeyAlias, "-o", "CheckHostIP=no", "-p", c.SSHPort}
-	if c.SSHFlags != "" {
-		args = append(args, strings.Fields(c.SSHFlags)...)
+	if c.identityFile != "" {
+		args = append(args, "-i", c.identityFile)
+		if c.SSHMode == sshModeManaged {
+			args = append(args, "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none")
+		}
 	}
+	flags, err := splitFlags(c.SSHFlags)
+	if err != nil {
+		flags = strings.Fields(c.SSHFlags)
+	}
+	args = append(args, flags...)
 	args = append(args, c.SSHUser+"@"+host, command)
 	// This is Devsy's long-lived transport, not a bounded control-plane call.
 	return exec.Command("ssh", args...)
@@ -736,26 +818,27 @@ func ownedMetadata(c config, kind, name string) (*metadata, error) {
 	return m, nil
 }
 
-func deleteOwned(c config, kind, name, endpoint string) (string, error) {
+func deleteOwned(c config, kind, name, endpoint string) (*metadata, error) {
 	m, err := ownedMetadata(c, kind, name)
 	if err != nil || m == nil {
-		return "", err
+		return nil, err
 	}
 	payload, err := json.Marshal(map[string]any{"apiVersion": "v1", "kind": "DeleteOptions", "preconditions": map[string]string{"uid": m.UID}, "propagationPolicy": "Foreground"})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	_, err = kubectlInput(c, payload, "delete", "--raw", endpoint, "-f", "-")
 	if isNotFoundError(err) {
-		return "", nil
+		return m, nil
 	}
-	return m.UID, err
+	return m, err
 }
 
-func waitDeleted(c config, kind, name, uid string) error {
-	if uid == "" {
+func waitDeleted(c config, kind, name string, deleted *metadata) error {
+	if deleted == nil {
 		return nil
 	}
+	uid := deleted.UID
 	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout)
 	defer cancel()
 	for {
@@ -792,11 +875,11 @@ func deleteMachine(c config) error {
 	}
 	progress("Deleting virtual machine; waiting for VM and dependent resources")
 	vmPath := fmt.Sprintf("/apis/kubevirt.io/v1/namespaces/%s/virtualmachines/%s", c.Namespace, c.VMName)
-	uid, err := deleteOwned(c, "virtualmachine", c.VMName, vmPath)
+	existing, err := deleteOwned(c, "virtualmachine", c.VMName, vmPath)
 	if err != nil {
 		return err
 	}
-	if err := waitDeleted(c, "virtualmachine", c.VMName, uid); err != nil {
+	if err := waitDeleted(c, "virtualmachine", c.VMName, existing); err != nil {
 		return err
 	}
 
@@ -805,9 +888,9 @@ func deleteMachine(c config) error {
 	for _, suffix := range []string{"-rootdisk", "-image", "-blankdisk"} {
 		name := c.VMName + suffix
 		path := fmt.Sprintf("/api/v1/namespaces/%s/persistentvolumeclaims/%s", c.Namespace, name)
-		uid, err := deleteOwned(c, "pvc", name, path)
+		claim, err := deleteOwned(c, "pvc", name, path)
 		if err == nil {
-			err = waitDeleted(c, "pvc", name, uid)
+			err = waitDeleted(c, "pvc", name, claim)
 		}
 		if err != nil {
 			failures = append(failures, fmt.Errorf("delete disk claim %s: %w", name, err))
@@ -817,6 +900,13 @@ func deleteMachine(c config) error {
 		return err
 	}
 	progress("VM and PVC deletion confirmed")
+	fingerprint := ""
+	if existing != nil {
+		fingerprint = existing.Annotations[keyFingerprintAnnotation]
+	}
+	if err := removeManagedKey(c, fingerprint, existing != nil); err != nil {
+		return fmt.Errorf("remove managed SSH key: %w", err)
+	}
 	return nil
 }
 
@@ -848,7 +938,7 @@ func main() {
 		}
 	case "init":
 		progress("Resolving cloud-init configuration")
-		_, err = resolveUserData(c)
+		err = checkGuestConfig(c)
 		if err == nil {
 			err = checkNetwork(c)
 		}

@@ -1,0 +1,169 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func isolateUserDirs(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
+	t.Setenv("APPDATA", filepath.Join(dir, "config"))
+	return dir
+}
+
+func managedConfig() config {
+	return config{Namespace: "default", VMName: "machine-1", SSHMode: sshModeManaged, SSHUser: "ubuntu", SSHPort: "22"}
+}
+
+func TestSplitFlags(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{"-i ~/.ssh/key -o IdentityFile=%d/.ssh/key", []string{"-i", "~/.ssh/key", "-o", "IdentityFile=%d/.ssh/key"}},
+		{`-i "C:\Users\A B\.ssh\key"`, []string{"-i", `C:\Users\A B\.ssh\key`}},
+		{`-o ProxyCommand="ssh -W %h:%p jump"`, []string{"-o", "ProxyCommand=ssh -W %h:%p jump"}},
+		{`-o 'ProxyJump=a b' -v`, []string{"-o", "ProxyJump=a b", "-v"}},
+		{`-i C:\Users\O'Brien\key`, []string{"-i", `C:\Users\O'Brien\key`}},
+	} {
+		got, err := splitFlags(tc.in)
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("splitFlags(%q) = %q, %v; want %q", tc.in, got, err, tc.want)
+		}
+	}
+	if _, err := splitFlags(`-i "unfinished`); err == nil {
+		t.Fatal("unterminated quote accepted")
+	}
+}
+
+func TestManualModeKeepsHomeRelativeIdentityFlags(t *testing.T) {
+	isolateUserDirs(t)
+	for _, flags := range []string{"-i ~/.ssh/key", "-o IdentityFile=~/.ssh/key", "-i %d/.ssh/key"} {
+		c := config{SSHFlags: flags, SSHUser: "ubuntu", SSHPort: "22"}
+		if err := validateSSH(c); err != nil {
+			t.Fatalf("%q: %v", flags, err)
+		}
+		args := sshExecCommand(c, "host", "alias", "true").Args
+		if !strings.Contains(strings.Join(args, " "), flags) || slices.Contains(args, "IdentitiesOnly=yes") {
+			t.Fatalf("%q: %q", flags, args)
+		}
+	}
+}
+
+func TestSSHKeyPathExpandsHome(t *testing.T) {
+	home := isolateUserDirs(t)
+	got, err := vmKeyPath(config{SSHKeyPath: "~/.ssh/key"}, "")
+	if err != nil || got != filepath.Join(home, ".ssh", "key") {
+		t.Fatalf("vmKeyPath = %q, %v", got, err)
+	}
+}
+
+func TestManagedKeyLifecycle(t *testing.T) {
+	isolateUserDirs(t)
+	c := managedConfig()
+	key, err := ensureManagedKey(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := ensureManagedKey(c)
+	if err != nil || again != key || !validPublicKey(key.PublicKey) {
+		t.Fatalf("key was not reused: %+v %+v %v", key, again, err)
+	}
+	if info, err := os.Stat(key.Path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Fatalf("key permissions: %v %v", info, err)
+	}
+	c.identityFile, err = vmKeyPath(c, key.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Join(sshExecCommand(c, "host", "alias", "true").Args, " ")
+	if !strings.Contains(args, "-i "+key.Path+" -o IdentitiesOnly=yes -o IdentityAgent=none") {
+		t.Fatalf("managed identity not used: %s", args)
+	}
+	if _, err := vmKeyPath(c, "SHA256:other"); err == nil {
+		t.Fatal("key used for another VM")
+	}
+	for _, tc := range []struct {
+		fingerprint string
+		existed     bool
+	}{{"SHA256:other", true}, {"", true}} {
+		if err := removeManagedKey(c, tc.fingerprint, tc.existed); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(key.Path); err != nil {
+			t.Fatalf("key removed for %+v", tc)
+		}
+	}
+	if err := removeManagedKey(c, key.Fingerprint, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := vmKeyPath(c, key.Fingerprint); err == nil || !strings.Contains(err.Error(), "not on this computer") {
+		t.Fatalf("missing key error = %v", err)
+	}
+}
+
+func TestManagedModeCustomCloudInit(t *testing.T) {
+	c := managedConfig()
+	c.SSHPublicKey = "ssh-ed25519 AAAA"
+	c.UserData = "#cloud-config\nssh_authorized_keys: [\"{{HARVESTER_SSH_PUBLIC_KEY}}\"]\n"
+	data, err := cloudInitUserData(c)
+	if err != nil || !strings.Contains(data, "ssh-ed25519 AAAA") || strings.Contains(data, publicKeyMarker) {
+		t.Fatalf("marker not replaced: %q %v", data, err)
+	}
+	c.UserData = "#cloud-config\n"
+	if _, err := cloudInitUserData(c); err == nil {
+		t.Fatal("custom cloud-init without the marker accepted")
+	}
+	c.UserData = ""
+	if err := checkGuestConfig(managedConfig()); err != nil {
+		t.Fatal(err)
+	}
+	c = managedConfig()
+	c.SSHPublicKey = "ssh-ed25519 AAAA"
+	if err := validateSSH(c); err == nil {
+		t.Fatal("managed mode accepted a supplied public key")
+	}
+}
+
+func TestContainerRuntimeSelection(t *testing.T) {
+	for _, tc := range []struct {
+		runtime, profile, want string
+	}{
+		{"", "", runtimeDocker},
+		{"", profileUbuntuDocker, runtimeDocker},
+		{"", profileRockyPodman, runtimePodman},
+		{"podman", "", runtimePodman},
+		{"docker", profileRockyPodman, ""},
+		{"podman", profileUbuntuDocker, ""},
+		{"nerdctl", "", ""},
+	} {
+		got, err := containerRuntime(config{ContainerRuntime: tc.runtime, CloudInitProfile: tc.profile})
+		if got != tc.want || (err != nil) != (tc.want == "") {
+			t.Errorf("containerRuntime(%q, %q) = %q, %v", tc.runtime, tc.profile, got, err)
+		}
+	}
+}
+
+func TestRockyProfileRendersWithinKubeVirtLimit(t *testing.T) {
+	isolateUserDirs(t)
+	c := managedConfig()
+	c.CloudInitProfile, c.VMName = profileRockyPodman, strings.Repeat("a", 63)
+	key, err := temporaryPublicKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.SSHPublicKey = key
+	data, err := renderBundledProfile(c)
+	if err != nil || !strings.Contains(data, podmanPath) || !strings.Contains(data, key) {
+		t.Fatalf("rocky profile: %v %s", err, data)
+	}
+}

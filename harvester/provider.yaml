@@ -63,11 +63,25 @@ options:
     default: "22"
   HARVESTER_SSH_FLAGS:
     description: Additional SSH flags.
+  HARVESTER_SSH_MODE:
+    description: manual uses your own SSH key. managed generates a key on this computer for each new VM.
+    default: manual
+    suggestions: [manual, managed]
+  HARVESTER_SSH_KEY_PATH:
+    description: Private key file for manual mode. A leading ~ means your home directory.
   HARVESTER_SSH_PUBLIC_KEY:
-    description: SSH public key to inject through cloud-init.
+    description: SSH public key to inject through cloud-init in manual mode.
   HARVESTER_CLOUD_INIT_PROFILE:
-    description: Opt-in Ubuntu 24.04 Docker bootstrap for a fresh Ubuntu cloud image. Requires a public SSH key; mutually exclusive with other complete cloud-init sources.
-    suggestions: [ubuntu-24.04-docker-v1]
+    description: Opt-in bootstrap for a fresh cloud image, Ubuntu 24.04 with Docker or Rocky Linux 9 with rootful Podman. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources.
+    suggestions: [ubuntu-24.04-docker-v1, rocky-9-podman-v1]
+  HARVESTER_CONTAINER_RUNTIME:
+    description: Container runtime in the VM, docker (default) or podman. Podman needs /usr/local/bin/devsy-podman in the guest, which the Rocky profile installs.
+    suggestions: [docker, podman]
+  HARVESTER_DOCKER_PATH:
+    description: Container runtime command in the VM, managed by the provider.
+    hidden: true
+    cache: 0s
+    command: 'if [ "${HARVESTER_CONTAINER_RUNTIME}" = podman ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-9-podman-v1 ]; then printf /usr/local/bin/devsy-podman; else printf docker; fi'
   HARVESTER_CLOUD_INIT_TEMPLATE:
     description: Harvester cloud-init ConfigMap reference (NAMESPACE/NAME or NAME in the VM namespace). Reads data.cloudInit using this provider kubeconfig/context.
   HARVESTER_USER_DATA_FILE:
@@ -78,6 +92,8 @@ options:
 agent:
   path: /opt/devsy/agent
   driver: docker
+  docker:
+    path: ${HARVESTER_DOCKER_PATH}
   inactivityTimeout: 30m
   exec:
     shutdown: sudo -n shutdown -h now || shutdown -h now

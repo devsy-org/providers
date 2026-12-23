@@ -1,0 +1,38 @@
+#cloud-config
+hostname: {{quote .VMName}}
+manage_etc_hosts: true
+ssh_pwauth: false
+users:
+  - name: {{quote .SSHUser}}
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - {{quote .SSHPublicKey}}
+write_files:
+  - path: /usr/local/sbin/devsy-podman-bootstrap
+    permissions: '0700'
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      stage=platform
+      trap 'echo "devsy bootstrap failed at ${stage}; inspect /var/log/cloud-init-output.log" >&2' ERR
+      . /etc/os-release
+      if [[ "$ID" != rocky || "$VERSION_ID" != 9* ]]; then
+        echo 'devsy bootstrap requires a Rocky Linux 9 cloud image' >&2
+        exit 1
+      fi
+      stage=packages
+      dnf -y --setopt=retries=3 install podman qemu-guest-agent
+      stage=configuration
+      install -m 0755 -d /etc/containers/containers.conf.d /etc/containers/registries.conf.d
+      printf '[containers]\nlabel = false\n' > /etc/containers/containers.conf.d/50-devsy.conf
+      printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' > /etc/containers/registries.conf.d/999-devsy.conf
+      printf '#!/bin/sh\nexec sudo -n /usr/bin/podman "$@"\n' > /usr/local/bin/devsy-podman
+      chmod 0755 /usr/local/bin/devsy-podman
+      stage=services
+      systemctl enable --now qemu-guest-agent
+      podman info >/dev/null
+      echo 'devsy bootstrap: complete'
+runcmd:
+  - [timeout, '--kill-after=30', '840', /usr/local/sbin/devsy-podman-bootstrap]

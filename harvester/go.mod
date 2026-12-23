@@ -2,9 +2,15 @@ module github.com/devsy-org/providers/harvester
 
 go 1.26.0
 
-require k8s.io/apimachinery v0.37.4
+require (
+	golang.org/x/crypto v0.62.0
+	k8s.io/apimachinery v0.37.4
+)
 
-require sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
+require (
+	golang.org/x/sys v0.51.0 // indirect
+	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
+)
 
 require (
 	github.com/devsy-org/devsy/logging v0.0.0-20261216141723-234c3863839f

@@ -136,11 +136,11 @@ func TestParseImageReference(t *testing.T) {
 }
 
 func TestNotFoundErrorDetection(t *testing.T) {
-	if !isNotFoundError(errors.New("kubectl: virtualmachine not found: exit status 1")) {
+	if !isNotFoundError(errors.New(`kubectl: Error from server (NotFound): virtualmachines.kubevirt.io "a" not found: exit status 1`)) {
 		t.Fatal("expected not-found error")
 	}
-	if isNotFoundError(errors.New("kubectl: forbidden: exit status 1")) {
-		t.Fatal("forbidden must not be treated as not found")
+	if isNotFoundError(errors.New("kubectl: exec: executable helper not found: exit status 1")) {
+		t.Fatal("a missing credential helper must not be treated as not found")
 	}
 }
 
