@@ -72,7 +72,7 @@ options:
   HARVESTER_SSH_PUBLIC_KEY:
     description: SSH public key to inject through cloud-init in manual mode.
   HARVESTER_CLOUD_INIT_PROFILE:
-    description: Opt-in bootstrap for a fresh cloud image, Ubuntu 24.04 with Docker or Rocky Linux 9 with rootful Podman. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources.
+    description: Opt-in bootstrap for a fresh cloud image: Ubuntu 24.04 with Docker, Rocky Linux 9 with rootful Podman, or Rocky Linux 10 with rootful Podman and Compose. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources.
     suggestions: [ubuntu-24.04-docker-v1, rocky-9-podman-v1]
   HARVESTER_CONTAINER_RUNTIME:
     description: Container runtime in the VM, docker (default) or podman. Podman needs /usr/local/bin/devsy-podman in the guest, which the Rocky profile installs.

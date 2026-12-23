@@ -22,10 +22,17 @@ var ubuntuDockerProfile string
 //go:embed profiles/rocky-9-podman-v1.yaml
 var rockyPodmanProfile string
 
+//go:embed profiles/rocky-10-podman-compose-v1.yaml
+var rockyComposeProfile string
+
 func renderBundledProfile(c config) (string, error) {
-	source, ok := map[string]string{profileUbuntuDocker: ubuntuDockerProfile, profileRockyPodman: rockyPodmanProfile}[c.CloudInitProfile]
+	source, ok := map[string]string{
+		profileUbuntuDocker: ubuntuDockerProfile,
+		profileRockyPodman:  rockyPodmanProfile,
+		profileRockyCompose: rockyComposeProfile,
+	}[c.CloudInitProfile]
 	if !ok {
-		return "", errors.New("HARVESTER_CLOUD_INIT_PROFILE must be " + profileUbuntuDocker + " or " + profileRockyPodman)
+		return "", errors.New("HARVESTER_CLOUD_INIT_PROFILE must be " + profileUbuntuDocker + ", " + profileRockyPodman + ", or " + profileRockyCompose)
 	}
 	if c.SSHUser == "root" || !regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`).MatchString(c.SSHUser) {
 		return "", errors.New("bundled profile requires a valid non-root HARVESTER_SSH_USER")
