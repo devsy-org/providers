@@ -12,7 +12,7 @@ Toolchain is managed by mise (Go, golangci-lint, prek, pinned in `mise.toml`). I
 
 Building requires CGO and a C compiler. Guest execution uses the official MicroSandbox Go SDK and its embedded native library. Devsy core must not acquire this native dependency.
 
-MicroSandbox `msb` 0.7.13 or newer is required at runtime.
+MicroSandbox `msb` 0.8.7 or newer is required at runtime.
 
 ---
 
@@ -49,7 +49,7 @@ Set `MSB_PATH` and `MSB_LIBKRUNFW_PATH` to an existing matching pair of absolute
 
 ### Real VM tests
 
-These tests skip unless `DEVSY_MSB_CONFORMANCE=1` or `DEVSY_QUALIFY_RUNTIME=1` is set. They need the matching `msb` 0.7.13 executable and firmware, with absolute `MSB_PATH` and `MSB_LIBKRUNFW_PATH`, plus Hypervisor.framework on a Mac or accessible KVM on Linux. Hosted CI runners lack KVM, so CI does not run them.
+These tests skip unless `DEVSY_MSB_CONFORMANCE=1` or `DEVSY_QUALIFY_RUNTIME=1` is set. They need the matching `msb` 0.8.7 executable and firmware, with absolute `MSB_PATH` and `MSB_LIBKRUNFW_PATH`, plus Hypervisor.framework on a Mac or accessible KVM on Linux. Hosted CI runners lack KVM, so CI does not run them.
 
 Run real VM conformance locally before a release and when the msb runtime changes:
 
@@ -87,7 +87,7 @@ CI builds and tests the executable natively on linux/amd64, linux/arm64, darwin/
 ### Behavior Rules
 
 - Preserve binary stdout/stderr, literal argv, cancellation, stdin EOF, and cleanup behavior. Only an authoritative guest exit event supplies an exit code. Backend failures remain errors.
-- Keep guest environment and sandbox label values off the `msb` command line, where other local users can read them with `ps`. `internal/msb/envconf.go` passes them through host variables referenced by a temporary `--runtime-conf` file (msb 0.7.13 and newer). The file holds no values and is removed after `msb run` returns. The values stay in the `msb` child's environment, readable only by the same user.
+- Keep guest environment and sandbox label values off the `msb` command line, where other local users can read them with `ps`. `internal/msb/envconf.go` passes them through host variables referenced by a temporary `--runtime-conf` file (msb 0.8.7 and newer). The file holds no values and is removed after `msb run` returns. The values stay in the `msb` child's environment, readable only by the same user.
 - Load process options with `config.LoadEnvironment` before SDK initialization or child processes. It validates first, then removes blank native path overrides from the process environment so the Go configuration, native SDK, and msb children agree. Preserve nonblank paths exactly.
 - Keep request environment and label values in the creation error redaction set, including short values and labels whose keys the provider overrides. Store public operational metadata separately in `Spec.GeneratedLabels`; never copy request labels or environment values there.
 - Preserve validation before mutation, version checks that apply only during provisioning, mount ownership, image snapshot identity, and secret redaction.

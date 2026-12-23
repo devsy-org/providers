@@ -42,7 +42,7 @@ func TestRealRuntimeConformance(t *testing.T) {
 		Connect: func(t *testing.T) runtimev1.RuntimeDriverClient {
 			if strings.HasSuffix(t.Name(), "/signal") {
 				t.Skip(
-					"msb Go SDK 0.7.13 exposes only an exit code, not an authoritative signal; " +
+					"msb Go SDK 0.8.7 exposes only an exit code, not an authoritative signal; " +
 						"extending the backend event contract is outside this test change",
 				)
 			}
