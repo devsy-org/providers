@@ -1,6 +1,6 @@
 version: "2"
 run:
-  timeout: 5m
+  timeout: 10m
   concurrency: 8
 formatters:
   enable:
@@ -10,33 +10,160 @@ formatters:
     - golines
 linters:
   enable:
+    - bodyclose
+    - containedctx
+    - copyloopvar
     - cyclop
     - decorder
     - dupl
     - errcheck
+    - errname
+    - errorlint
+    - exhaustive
     - fatcontext
     - forbidigo
+    - forcetypeassert
     - funcorder
     - funlen
+    - gochecknoinits
+    - gocognit
     - goconst
     - gocritic
     - godot
     - gosec
+    - iface
+    - interfacebloat
+    - intrange
     - lll
     - misspell
     - modernize
+    - nakedret
     - nestif
+    - nilerr
+    - nilnil
+    - noctx
+    - nolintlint
+    - predeclared
+    - recvcheck
     - revive
     - staticcheck
+    - testifylint
+    - thelper
+    - unconvert
     - unparam
     - unused
+    - usestdlibvars
+    - usetesting
     - whitespace
+  exclusions:
+    rules:
+      - path: '(^|/)cmd/qualify-native/source\.go$|(^|/)internal/sbx/client(_test)?\.go$'
+        linters:
+          - gosec
+        text: "G204"
+      - path: "_test\\.go$|^e2e/|/e2e/"
+        linters:
+          - forcetypeassert
+          - gocognit
+          - noctx
+      - path: "_test\\.go$|^e2e/|/e2e/"
+        linters:
+          - revive
+        text: "^(file-length-limit|flag-parameter):"
+      - path: "(^|/)hack/"
+        linters:
+          - forbidigo
+          - gosec
   settings:
     cyclop:
       max-complexity: 8
+    exhaustive:
+      default-signifies-exhaustive: true
+    gocognit:
+      min-complexity: 15
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - opinionated
+      disabled-checks:
+        - whyNoLint
+    nakedret:
+      max-func-lines: 5
+    errorlint:
+      errorf: false
+      asserts: true
+      comparison: true
+    dupl:
+      threshold: 100
+    nolintlint:
+      allow-unused: false
+      require-explanation: true
+      require-specific: true
     revive:
+      enable-default-rules: true
       rules:
+        - name: exported
+          disabled: true
+        - name: package-comments
+          disabled: true
         - name: argument-limit
           arguments: [4]
         - name: function-result-limit
           arguments: [3]
+        - name: max-control-nesting
+          arguments: [3]
+        - name: file-length-limit
+          arguments:
+            - max: 500
+              skipComments: true
+              skipBlankLines: true
+        - name: blank-imports
+        - name: confusing-results
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: early-return
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: flag-parameter
+        - name: import-shadowing
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: nested-structs
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: use-any
+        - name: var-declaration
+        - name: var-naming
+        - name: atomic
+        - name: bool-literal-in-expr
+        - name: constant-logical-expr
+        - name: datarace
+        - name: defer
+        - name: identical-branches
+        - name: identical-ifelseif-branches
+        - name: identical-ifelseif-conditions
+        - name: identical-switch-branches
+        - name: identical-switch-conditions
+        - name: modifies-value-receiver
+        - name: range-val-address
+        - name: range-val-in-closure
+        - name: string-of-int
+        - name: time-equal
+        - name: unchecked-type-assertion
+        - name: unconditional-recursion
+        - name: unnecessary-format
+        - name: unnecessary-stmt
+        - name: unsecure-url-scheme
+        - name: use-errors-new
+        - name: waitgroup-by-value
