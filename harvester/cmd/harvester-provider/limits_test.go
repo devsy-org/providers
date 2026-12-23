@@ -3,9 +3,9 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"crypto/rand"
 	"encoding/base64"
 	"io"
-	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +23,9 @@ func TestLargeCustomCloudInitIsCompressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	volumes := vm.Spec.Template.Spec.Volumes
-	compressed, err := base64.StdEncoding.DecodeString(volumes[len(volumes)-1].CloudInitNoCloud["userDataBase64"])
+	compressed, err := base64.StdEncoding.DecodeString(
+		volumes[len(volumes)-1].CloudInitNoCloud["userDataBase64"],
+	)
 	if err != nil || len(compressed) == 0 || len(compressed) > inlineUserDataLimit {
 		t.Fatalf("compressed %d bytes: %v", len(compressed), err)
 	}
@@ -38,10 +40,12 @@ func TestLargeCustomCloudInitIsCompressed(t *testing.T) {
 
 func TestCloudInitTooLargeWhenCompressedFails(t *testing.T) {
 	random := make([]byte, 4096)
-	for i := range random {
-		random[i] = byte(rand.IntN(256))
+	if _, err := rand.Read(random); err != nil {
+		t.Fatal(err)
 	}
-	_, err := cloudInitUserData(config{UserData: "#cloud-config\n# " + base64.StdEncoding.EncodeToString(random)})
+	_, err := cloudInitUserData(
+		config{UserData: "#cloud-config\n# " + base64.StdEncoding.EncodeToString(random)},
+	)
 	if err == nil || !strings.Contains(err.Error(), "2 KiB") {
 		t.Fatalf("err = %v", err)
 	}
@@ -54,11 +58,30 @@ func TestGuestReadyTimeoutOverride(t *testing.T) {
 		}
 	}
 	for _, value := range []string{"300", "0", "-1m", "999ms", "2h", "soon"} {
-		if err := apply(config{GuestReadyTimeout: value}); err == nil || !strings.Contains(err.Error(), "HARVESTER_GUEST_READY_TIMEOUT") {
+		if err := apply(
+			config{GuestReadyTimeout: value},
+		); err == nil ||
+			!strings.Contains(err.Error(), "HARVESTER_GUEST_READY_TIMEOUT") {
 			t.Errorf("apply %q = %v", value, err)
 		}
 		if err := checkGuestConfig(config{GuestReadyTimeout: value}); err == nil {
 			t.Errorf("init accepted %q", value)
 		}
+	}
+}
+
+func TestOversizedGeneratedCloudInitFailsBeforeProvisioning(t *testing.T) {
+	exe := lifecycleFixture(t)
+	random := make([]byte, 4096)
+	if _, err := rand.Read(random); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HARVESTER_USER_DATA", "")
+	comment := base64.StdEncoding.EncodeToString(random)
+	t.Setenv("HARVESTER_SSH_PUBLIC_KEY", syntheticPublicKey()+" "+comment)
+	_, stderr, err := runLifecycleFixture(t, exe, "create")
+	if err == nil || !strings.Contains(stderr, "2 KiB") ||
+		strings.Contains(stderr, "Provisioning root disk") {
+		t.Fatalf("create: %v %s", err, stderr)
 	}
 }

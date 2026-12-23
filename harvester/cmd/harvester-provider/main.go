@@ -581,6 +581,10 @@ func provisionVM(c config) (err error) {
 	if err != nil {
 		return err
 	}
+	vm, err := buildVMManifest(c, image)
+	if err != nil {
+		return err
+	}
 	progress("Provisioning root disk")
 	if err = ensurePVC(c, pvc); err != nil {
 		return err
@@ -594,10 +598,6 @@ func provisionVM(c config) (err error) {
 		}
 	}
 	progress("Creating virtual machine")
-	vm, err := buildVMManifest(c, image)
-	if err != nil {
-		return err
-	}
 	if fingerprint != "" {
 		vm.Metadata.annotate(keyFingerprintAnnotation, fingerprint)
 	}

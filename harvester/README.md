@@ -52,7 +52,7 @@ KubeVirt accepts at most 2 KiB of inline user data. The provider compresses larg
 The provider waits for the guest IP, SSH and the container runtime for 90 seconds with custom cloud-init and 15 minutes with a bundled profile. For a slow first boot, raise it:
 
 ```sh
-devsy provider set harvester -o HARVESTER_GUEST_READY_TIMEOUT=5m
+devsy provider set harvester -o HARVESTER_GUEST_READY_TIMEOUT=30m
 ```
 
 ## SSH keys
