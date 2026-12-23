@@ -61,7 +61,7 @@ The `concurrency_crash` evidence needs concurrent guest sessions and `TestNative
 
 `internal/compat/profile.json` is the source of truth:
 
-- `sbx` client `v0.51.0`, revision `7d55286de0c775148b985ed349f760f1eba06203`, daemon `v0.51.0`.
+- `sbx` client `v0.57.0`, revision `9d19048e5ee8fb0caeefbb564ec858260a6ce6dc`, daemon `v0.57.0`.
 - Qualified host: `darwin/arm64`.
 - Minimum Devsy core: `v1.27.0`.
 

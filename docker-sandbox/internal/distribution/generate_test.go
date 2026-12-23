@@ -17,7 +17,7 @@ const (
 	unqualified = "unqualified"
 	errArtifact = "artifact"
 	darwinHost  = "darwin/arm64"
-	sbxVersion  = "v0.51.0"
+	sbxVersion  = "v0.57.0"
 )
 
 var artifactNames = map[string]string{
@@ -154,10 +154,10 @@ func qualifiedProfile() profile {
 		QualifiedHosts:       []string{darwinHost},
 		QualifiedSBXVersions: []string{sbxVersion},
 		QualifiedSBXRevisions: map[string]string{
-			sbxVersion: "7d55286de0c775148b985ed349f760f1eba06203",
+			sbxVersion: "9d19048e5ee8fb0caeefbb564ec858260a6ce6dc",
 		},
 		QualifiedDaemonVersions: map[string][]string{sbxVersion: {sbxVersion}},
-		DaemonSchema:            "v0.51.0/server-running",
+		DaemonSchema:            "v0.57.0/server-running",
 		OperationResultSchema:   compat.OperationResultSchema,
 		ShellSettingSchema:      compat.ShellSettingSchema,
 		DiskSizingSchemas: map[string]string{

@@ -11,7 +11,7 @@ import (
 const captureData = "capture"
 
 func TestVerifyObservedCaptures(t *testing.T) {
-	for _, version := range []string{"v0.50.1", "v0.51.0"} {
+	for _, version := range []string{"v0.50.1", "v0.51.0", "v0.57.0"} {
 		t.Run(version, func(t *testing.T) {
 			directory := filepath.Join("..", "sbx", "testdata", version)
 			fingerprint, err := VerifyCaptures(directory)
