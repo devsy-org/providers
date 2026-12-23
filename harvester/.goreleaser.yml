@@ -1,0 +1,22 @@
+version: 2
+project_name: harvester-provider
+builds:
+  - id: build
+    main: ./cmd/harvester-provider
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+    env:
+      - CGO_ENABLED=0
+    flags: -trimpath
+    ldflags: -s -w
+    binary: "{{ .ProjectName }}-{{ .Os }}-{{ .Arch }}"
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+archives:
+  - id: default
+    formats: ["binary"]
+    name_template: "{{ .Binary }}"

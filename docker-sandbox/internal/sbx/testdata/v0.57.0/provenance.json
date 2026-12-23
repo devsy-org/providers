@@ -1,0 +1,106 @@
+{
+  "observed_at": "2026-12-23",
+  "host": "darwin/arm64",
+  "host_os_version": "macOS 26.6.2",
+  "sbx_version": "v0.57.0",
+  "sbx_revision": "9d19048e5ee8fb0caeefbb564ec858260a6ce6dc",
+  "daemon_version": "v0.57.0",
+  "daemon_revision": "9d19048e5ee8fb0caeefbb564ec858260a6ce6dc",
+  "captures": [
+    {
+      "file": "version-daemon-running.json",
+      "sha256": "47041e94ebb75348e358466a18dcd2d4dacf613875dcc08da87d8134aa333624",
+      "kind": "version",
+      "command": "sbx version --format json",
+      "exit": 0
+    },
+    {
+      "file": "inventory-empty.json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "kind": "inventory_empty",
+      "command": "sbx ls --format json",
+      "exit": 0
+    },
+    {
+      "file": "inventory-running.json",
+      "sha256": "ea99ddd60402d9294a4078709d0d1c39257a92c36c03f95de7707c6ff4b44b75",
+      "kind": "inventory_running",
+      "command": "sbx ls --format json",
+      "exit": 0
+    },
+    {
+      "file": "inspect-mountless.json",
+      "sha256": "e56d249bdc8b321b1a8a7c6518e3af421b4f616d4afb3dad5719448c0b55805c",
+      "kind": "inspect",
+      "command": "sbx inspect devsy-qual-057 --format json",
+      "exit": 0
+    },
+    {
+      "file": "settings-shell-full.json",
+      "sha256": "b061511bd0e40e026c3e40bbc2bdd3396c99136d1223ff9ba479745a9c2b2087",
+      "kind": "settings",
+      "command": "sbx settings get --json kit.shortcuts.shell",
+      "exit": 0
+    },
+    {
+      "file": "filesystem-sized.txt",
+      "sha256": "e430c6c30640e0f1390922f5a341e9855610c180810e9ea8ec236d19b2b2648a",
+      "kind": "sizing",
+      "command": "sbx exec --interactive --user root --workdir / devsy-qual-057 -- /bin/sh -c 'stat -c %d / /var/lib/docker; df -B1 / /var/lib/docker'",
+      "exit": 0
+    },
+    {
+      "file": "network-denied.json",
+      "sha256": "b98e74ea22589a12da3dcf7bfaf290b9190f04e8458dccdc60188a11bc7fbecd",
+      "kind": "network_denial",
+      "command": "sbx policy check network --sandbox devsy-qual-057 --json https://example.org/",
+      "exit": 1
+    },
+    {
+      "file": "failure-missing-sandbox.txt",
+      "sha256": "d83a80186542ae992e4561e2db4450dab368d9b05abc50e577aef09252ba1e60",
+      "kind": "failure",
+      "command": "sbx exec --interactive --user root --workdir / devsy-qual-absent -- /bin/true",
+      "exit": 125,
+      "stream": "stderr"
+    },
+    {
+      "file": "stop-result.json",
+      "sha256": "c2a52a52f646abd4f3cc66d5f37f84b834ab4ea558264e8286dbb69f32a723b1",
+      "kind": "stop_result",
+      "command": "sbx stop --format json devsy-qual-057",
+      "exit": 0
+    },
+    {
+      "file": "inventory-stopped.json",
+      "sha256": "960999ea0b8ef1f378e9e18d72c660223dad25e35f5ef05116afe745b41432ac",
+      "kind": "inventory_stopped",
+      "command": "sbx ls --format json",
+      "exit": 0
+    },
+    {
+      "file": "rm-result.json",
+      "sha256": "47e97036f1f06752ac94b9542ac32b00c3b7e3ae07c3b5b58d6235f4779d8673",
+      "kind": "rm_result",
+      "command": "sbx rm --force --format json devsy-qual-057",
+      "exit": 0
+    },
+    {
+      "file": "inventory-after-remove.json",
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "kind": "inventory_empty",
+      "command": "sbx ls --format json",
+      "exit": 0
+    }
+  ],
+  "sizing_requested": {
+    "root_bytes": 25769803776,
+    "docker_bytes": 12884901888
+  },
+  "sizing_observed": {
+    "root_bytes": 25185042432,
+    "docker_bytes": 12573614080,
+    "root_device": 34,
+    "docker_device": 65088
+  }
+}

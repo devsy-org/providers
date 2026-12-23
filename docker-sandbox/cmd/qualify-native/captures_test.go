@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/devsy-org/providers/docker-sandbox/internal/compat"
 	"github.com/devsy-org/providers/docker-sandbox/internal/qualify"
 )
 
@@ -21,6 +22,7 @@ func TestVerifyChecksFixtureFingerprint(t *testing.T) {
 		t.Fatal(err)
 	}
 	setCandidateToHead(t, &ev)
+	setQualifiedSBX(t, &ev)
 	fingerprint, err := fixtureFingerprint(ev.Hosts[0].ClientVersion)
 	if err != nil {
 		t.Fatal(err)
@@ -61,5 +63,20 @@ func setCandidateToHead(t *testing.T, ev *qualify.Evidence) {
 	ev.CandidateCommit = head
 	for i := range ev.Hosts {
 		ev.Hosts[i].ProviderCommit = head
+	}
+}
+
+func setQualifiedSBX(t *testing.T, ev *qualify.Evidence) {
+	t.Helper()
+	profile, err := compat.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := profile.QualifiedSBXVersions[0]
+	for i := range ev.Hosts {
+		ev.Hosts[i].ClientVersion = version
+		ev.Hosts[i].ClientRevision = profile.QualifiedSBXRevisions[version]
+		ev.Hosts[i].DaemonVersion = profile.QualifiedDaemonVersions[version][0]
+		ev.Hosts[i].DaemonSchema = profile.DaemonSchema
 	}
 }

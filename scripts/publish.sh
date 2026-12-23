@@ -11,6 +11,9 @@ go run ./hack/provider/main.go "$tag" >dist/provider.yaml
 mapfile -t assets < <(jq -r '.[] | select(.type == "Uploadable Binary" or .type == "Binary" and .extra.ID == "default") | .path' dist/artifacts.json | sort -u)
 test "${#assets[@]}" -gt 0
 (cd dist && test -s provider.yaml && test -s checksums.txt)
+if [[ -f "$provider.svg" ]]; then
+    assets+=("$provider.svg")
+fi
 if [[ "${DRY_RUN:-}" == "true" ]]; then
     printf '%s\n' "${assets[@]}" dist/checksums.txt dist/provider.yaml
     exit 0

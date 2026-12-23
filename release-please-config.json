@@ -97,6 +97,12 @@
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true
     },
+    "harvester": {
+      "component": "harvester",
+      "changelog-path": "CHANGELOG.md",
+      "bump-minor-pre-major": true,
+      "bump-patch-for-minor-pre-major": false
+    },
     "kubernetes": {
       "component": "kubernetes",
       "changelog-path": "CHANGELOG.md",
