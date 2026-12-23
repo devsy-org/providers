@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/devsy-org/providers/compare/microsandbox-v1.3.1...microsandbox-v1.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **microsandbox:** release the unreleased single-file mount and debug logging fixes ([b467e1a](https://github.com/devsy-org/providers/commit/b467e1ad60f24f758be0d1e7e75c7a2ee9d9166a))
+
 ## [1.3.1](https://github.com/devsy-org/devsy-provider-microsandbox/compare/v1.3.0...v1.3.1) (2026-12-04)
 
 
