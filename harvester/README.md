@@ -51,7 +51,7 @@ Alternatively, provide one complete cloud-init source through `HARVESTER_CLOUD_I
 
 In `manual` mode, the default, the client uses your SSH configuration, `HARVESTER_SSH_KEY_PATH` and `HARVESTER_SSH_FLAGS`. Quote values that contain spaces in the flags, for example `-i "C:\Users\A B\.ssh\key"`.
 
-In `managed` mode the provider generates an Ed25519 key for each new VM under `devsy-harvester/keys` in your user configuration directory, and records its fingerprint on the VM. The key stays on the computer that created the VM and is not part of a Devsy export. It is removed after deletion of the VM and its disks is confirmed. A custom cloud-init source must contain `{{HARVESTER_SSH_PUBLIC_KEY}}` where the public key belongs.
+In `managed` mode the provider generates an Ed25519 key for each new VM under `devsy-harvester/keys` in your user configuration directory, and records its fingerprint on the VM. The key stays on the computer that created the VM and is not part of a Devsy export. It is removed after deletion of the VM and its disks is confirmed. If an earlier delete stopped partway, the unused key can stay behind. A custom cloud-init source must contain `{{HARVESTER_SSH_PUBLIC_KEY}}` where the public key belongs.
 
 ## Podman
 

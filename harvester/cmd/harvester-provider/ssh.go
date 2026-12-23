@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -20,8 +21,9 @@ const (
 
 	publicKeyMarker          = "{{HARVESTER_SSH_PUBLIC_KEY}}"
 	keyFingerprintAnnotation = "devsy.sh/ssh-key-fingerprint"
-	privateKeyFile           = "id_ed25519"
 )
+
+var fingerprintPattern = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
 
 type managedKey struct{ Path, PublicKey, Fingerprint string }
 
@@ -50,7 +52,7 @@ func splitFlags(flags string) ([]string, error) {
 			quote = 0
 		case quote != 0:
 			current.WriteRune(r)
-		case (r == '"' || r == '\'') && (current.Len() == 0 || strings.HasSuffix(current.String(), "=")):
+		case r == '"' || r == '\'' && (current.Len() == 0 || strings.HasSuffix(current.String(), "=")):
 			quote, started = r, true
 		case r == ' ' || r == '\t' || r == '\n' || r == '\r':
 			if started {
@@ -94,32 +96,19 @@ func managedKeyDir(c config) (string, error) {
 	return filepath.Join(base, "devsy-harvester", "keys", c.Namespace, c.VMName), nil
 }
 
-func loadManagedKey(c config) (managedKey, error) {
+func managedKeyPath(c config, fingerprint string) (string, error) {
+	if !fingerprintPattern.MatchString(fingerprint) {
+		return "", errors.New("VM has an invalid managed SSH key fingerprint")
+	}
 	dir, err := managedKeyDir(c)
 	if err != nil {
-		return managedKey{}, err
+		return "", err
 	}
-	path := filepath.Join(dir, privateKeyFile)
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return managedKey{}, fmt.Errorf("read managed SSH key: %w", err)
-	}
-	signer, err := ssh.ParsePrivateKey(data)
-	if err != nil {
-		return managedKey{}, fmt.Errorf("parse managed SSH key %s: %w", path, err)
-	}
-	return managedKey{
-		Path:        path,
-		PublicKey:   strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))),
-		Fingerprint: ssh.FingerprintSHA256(signer.PublicKey()),
-	}, nil
+	name := strings.NewReplacer("/", "_", "+", "-").Replace(strings.TrimPrefix(fingerprint, "SHA256:"))
+	return filepath.Join(dir, name), nil
 }
 
-func ensureManagedKey(c config) (managedKey, error) {
-	key, err := loadManagedKey(c)
-	if !errors.Is(err, fs.ErrNotExist) {
-		return key, err
-	}
+func newManagedKey(c config) (managedKey, error) {
 	dir, err := managedKeyDir(c)
 	if err != nil {
 		return managedKey{}, err
@@ -128,13 +117,25 @@ func ensureManagedKey(c config) (managedKey, error) {
 	if err != nil {
 		return managedKey{}, err
 	}
+	signer, err := ssh.ParsePrivateKey(data)
+	if err != nil {
+		return managedKey{}, fmt.Errorf("parse SSH key: %w", err)
+	}
+	key := managedKey{
+		PublicKey:   strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))),
+		Fingerprint: ssh.FingerprintSHA256(signer.PublicKey()),
+	}
+	key.Path, err = managedKeyPath(c, key.Fingerprint)
+	if err != nil {
+		return managedKey{}, err
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return managedKey{}, fmt.Errorf("create managed SSH key directory: %w", err)
 	}
-	if err := writeNewFile(filepath.Join(dir, privateKeyFile), data); err != nil {
+	if err := writeNewFile(key.Path, data); err != nil {
 		return managedKey{}, fmt.Errorf("save managed SSH key: %w", err)
 	}
-	return loadManagedKey(c)
+	return key, nil
 }
 
 func newPrivateKey() ([]byte, error) {
@@ -161,38 +162,28 @@ func temporaryPublicKey() (string, error) {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey()))), nil
 }
 
-func writeNewFile(path string, data []byte) (err error) {
-	temp, err := os.CreateTemp(filepath.Dir(path), ".new-*")
+func writeNewFile(path string, data []byte) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if removeErr := os.Remove(temp.Name()); err == nil && removeErr != nil && !errors.Is(removeErr, fs.ErrNotExist) {
-			err = removeErr
-		}
-	}()
-	_, writeErr := temp.Write(data)
-	if err := errors.Join(writeErr, temp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(temp.Name(), path)
+	_, writeErr := file.Write(data)
+	return errors.Join(writeErr, file.Close())
 }
 
-func removeManagedKey(c config, vmFingerprint string, vmExisted bool) error {
-	if vmExisted && vmFingerprint == "" || !vmExisted && c.SSHMode != sshModeManaged {
+func removeManagedKey(c config, fingerprint string) error {
+	if fingerprint == "" {
 		return nil
 	}
-	key, err := loadManagedKey(c)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
+	path, err := managedKeyPath(c, fingerprint)
 	if err != nil {
 		return err
 	}
-	if vmExisted && key.Fingerprint != vmFingerprint {
-		return nil
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
-	return os.RemoveAll(filepath.Dir(key.Path))
+	_ = os.Remove(filepath.Dir(path))
+	return nil
 }
 
 func vmKeyPath(c config, fingerprint string) (string, error) {
@@ -202,15 +193,14 @@ func vmKeyPath(c config, fingerprint string) (string, error) {
 		}
 		return expandHome(c.SSHKeyPath)
 	}
-	key, err := loadManagedKey(c)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", errors.New("this VM was created with a managed SSH key that is not on this computer; connect from the computer that created it")
-	}
+	path, err := managedKeyPath(c, fingerprint)
 	if err != nil {
 		return "", err
 	}
-	if key.Fingerprint != fingerprint {
-		return "", errors.New("the local managed SSH key does not belong to this VM; refusing to use it")
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return "", errors.New("this VM was created with a managed SSH key that is not on this computer; connect from the computer that created it")
+	} else if err != nil {
+		return "", fmt.Errorf("read managed SSH key: %w", err)
 	}
-	return key.Path, nil
+	return path, nil
 }

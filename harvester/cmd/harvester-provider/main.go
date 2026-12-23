@@ -428,6 +428,11 @@ func apply(c config) error {
 		return err
 	}
 	if !reused {
+		runtime, err := containerRuntime(c)
+		if err != nil {
+			return err
+		}
+		c.ContainerRuntime = runtime
 		if err := provisionVM(c); err != nil {
 			return err
 		}
@@ -528,23 +533,23 @@ func equalQuantity(a, b string) bool {
 	return err == nil && x.Cmp(y) == 0
 }
 
-func provisionVM(c config) error {
+func provisionVM(c config) (err error) {
 	progress("Resolving cloud-init configuration")
-	runtime, err := containerRuntime(c)
-	if err != nil {
-		return err
-	}
-	c.ContainerRuntime = runtime
 	if err := validateSSH(c); err != nil {
 		return err
 	}
-	fingerprint := ""
+	fingerprint, submitted := "", false
 	if c.SSHMode == sshModeManaged {
-		key, err := ensureManagedKey(c)
+		key, err := newManagedKey(c)
 		if err != nil {
 			return err
 		}
 		c.SSHPublicKey, fingerprint = key.PublicKey, key.Fingerprint
+		defer func() {
+			if !submitted {
+				err = errors.Join(err, removeManagedKey(c, fingerprint))
+			}
+		}()
 	}
 	userData, err := cloudInitUserData(c)
 	if err != nil {
@@ -590,6 +595,7 @@ func provisionVM(c config) error {
 		vm.Metadata.annotate(keyFingerprintAnnotation, fingerprint)
 	}
 	// An intervening create must fail rather than overwrite another VM's spec.
+	submitted = true
 	return createJSON(c, vm)
 }
 func waitForGuest(c config) error {
@@ -904,7 +910,7 @@ func deleteMachine(c config) error {
 	if existing != nil {
 		fingerprint = existing.Annotations[keyFingerprintAnnotation]
 	}
-	if err := removeManagedKey(c, fingerprint, existing != nil); err != nil {
+	if err := removeManagedKey(c, fingerprint); err != nil {
 		return fmt.Errorf("remove managed SSH key: %w", err)
 	}
 	return nil

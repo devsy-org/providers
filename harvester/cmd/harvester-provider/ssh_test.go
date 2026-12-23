@@ -34,6 +34,7 @@ func TestSplitFlags(t *testing.T) {
 		{`-o ProxyCommand="ssh -W %h:%p jump"`, []string{"-o", "ProxyCommand=ssh -W %h:%p jump"}},
 		{`-o 'ProxyJump=a b' -v`, []string{"-o", "ProxyJump=a b", "-v"}},
 		{`-i C:\Users\O'Brien\key`, []string{"-i", `C:\Users\O'Brien\key`}},
+		{`-i"/a b/key"`, []string{"-i/a b/key"}},
 	} {
 		got, err := splitFlags(tc.in)
 		if err != nil || !slices.Equal(got, tc.want) {
@@ -70,44 +71,49 @@ func TestSSHKeyPathExpandsHome(t *testing.T) {
 func TestManagedKeyLifecycle(t *testing.T) {
 	isolateUserDirs(t)
 	c := managedConfig()
-	key, err := ensureManagedKey(c)
+	key, err := newManagedKey(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := ensureManagedKey(c)
-	if err != nil || again != key || !validPublicKey(key.PublicKey) {
-		t.Fatalf("key was not reused: %+v %+v %v", key, again, err)
+	other, err := newManagedKey(c)
+	if err != nil || other.Path == key.Path || !validPublicKey(key.PublicKey) {
+		t.Fatalf("each VM needs its own key: %+v %+v %v", key, other, err)
 	}
 	if info, err := os.Stat(key.Path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Fatalf("key permissions: %v %v", info, err)
 	}
 	c.identityFile, err = vmKeyPath(c, key.Fingerprint)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || c.identityFile != key.Path {
+		t.Fatalf("vmKeyPath = %q, %v", c.identityFile, err)
 	}
 	args := strings.Join(sshExecCommand(c, "host", "alias", "true").Args, " ")
 	if !strings.Contains(args, "-i "+key.Path+" -o IdentitiesOnly=yes -o IdentityAgent=none") {
 		t.Fatalf("managed identity not used: %s", args)
 	}
-	if _, err := vmKeyPath(c, "SHA256:other"); err == nil {
-		t.Fatal("key used for another VM")
-	}
-	for _, tc := range []struct {
-		fingerprint string
-		existed     bool
-	}{{"SHA256:other", true}, {"", true}} {
-		if err := removeManagedKey(c, tc.fingerprint, tc.existed); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := os.Stat(key.Path); err != nil {
-			t.Fatalf("key removed for %+v", tc)
-		}
-	}
-	if err := removeManagedKey(c, key.Fingerprint, true); err != nil {
+	if err := removeManagedKey(c, key.Fingerprint); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := vmKeyPath(c, key.Fingerprint); err == nil || !strings.Contains(err.Error(), "not on this computer") {
 		t.Fatalf("missing key error = %v", err)
+	}
+	if _, err := os.Stat(other.Path); err != nil {
+		t.Fatalf("another VM's key was removed: %v", err)
+	}
+	if _, err := vmKeyPath(c, "SHA256:../../escape"); err == nil {
+		t.Fatal("invalid fingerprint accepted")
+	}
+}
+
+func TestBundledPodmanProfileSelectsPodmanReadiness(t *testing.T) {
+	exe := lifecycleFixture(t)
+	t.Setenv("HARVESTER_USER_DATA", "")
+	t.Setenv("HARVESTER_CLOUD_INIT_PROFILE", profileRockyPodman)
+	t.Setenv("HARVESTER_SSH_MODE", sshModeManaged)
+	t.Setenv("HARVESTER_VM_NAME", "machine-1")
+	t.Setenv("HARVESTER_TEST_VM_PHASE", "Running")
+	_, stderr, err := runLifecycleFixture(t, exe, "create")
+	if err != nil || !strings.Contains(stderr, "SSH and Podman are ready") {
+		t.Fatalf("create: %v %s", err, stderr)
 	}
 }
 
