@@ -221,3 +221,37 @@ func TestControlCWDIsPrivate(t *testing.T) {
 		t.Fatalf("unsafe cwd: %+v", result)
 	}
 }
+
+const hangingSource = `package main
+import("os";"time")
+func main(){marker:=os.Getenv("HANG_MARKER");
+if os.Getenv("HANG_ALWAYS")!=""{time.Sleep(time.Minute)};
+if _,e:=os.Stat(marker);e!=nil{_=os.WriteFile(marker,nil,0o600);time.Sleep(time.Minute)};
+os.Stdout.WriteString("[]")}`
+
+func hangingClient(t *testing.T) Client {
+	t.Helper()
+	c := testClient(t)
+	c.Path = buildFake(t, hangingSource)
+	t.Setenv("HANG_MARKER", filepath.Join(t.TempDir(), "hung"))
+	return c
+}
+
+func TestControlRetriesHungClient(t *testing.T) {
+	c := hangingClient(t)
+	data, err := c.Control(context.Background(), 3*time.Second, []string{"ls"}, nil)
+	if err != nil || string(data) != "[]" {
+		t.Fatalf("control = %q, %v", data, err)
+	}
+}
+
+func TestControlReportsHungCommand(t *testing.T) {
+	c := hangingClient(t)
+	t.Setenv("HANG_ALWAYS", "1")
+	args := []string{"ls", testFormat, testJSON}
+	_, err := c.Control(context.Background(), time.Second, args, nil)
+	if !errors.Is(err, context.DeadlineExceeded) ||
+		!strings.Contains(err.Error(), "sbx ls --format json did not finish") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
