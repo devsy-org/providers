@@ -55,6 +55,8 @@ Store reviewed native evidence only in the `SBX_NATIVE_EVIDENCE` repository vari
 
 The tests read these environment variables, which `qualify:native` sets: `DEVSY_NATIVE_CORE_BIN`, `DEVSY_NATIVE_CORE_SOURCE`, `DEVSY_NATIVE_RELEASE_DIR`, `DEVSY_NATIVE_VERSION`, `DEVSY_NATIVE_CANCEL_HELPER`, `SBX_PATH` and `SBX_NATIVE_DENIED_URL`. A test that needs one of them fails when it is missing. The workspace test logs the guest Docker, buildx and Compose versions on a `native-evidence` line that the writer reads.
 
+Devsy core kills the provider `command` process when its own process exits, so an unfinished `command` attempt never blocks status or lifecycle verbs. Every other unfinished attempt kind still requires exact acknowledgement.
+
 The `concurrency_crash` evidence needs concurrent guest sessions and `TestNativeProviderCrash`. The test builds the provider, records a real `sbx` start, observes the contender's main goroutine waiting with the mutation lock held by the first provider, and kills the first provider. The contender must then finish without changing the interrupted journal. Recovery must mark uncertainty, settle the backend, restore readiness and verify deletion against inventory. Unit tests do not replace this evidence.
 
 ### Qualified Combination

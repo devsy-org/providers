@@ -5,11 +5,21 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/devsy-org/devsy/logging"
 	"github.com/devsy-org/devsy/logging/redact"
 )
+
+const minRedactedBytes = 6
+
+func redactable(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(entry string) bool {
+		_, value, _ := strings.Cut(entry, "=")
+		return len(value) < minRedactedBytes
+	})
+}
 
 func diagnosticLogger(out io.Writer, level, format string, environ []string) (*slog.Logger, error) {
 	config, invalid := logging.ResolveProvider(level, format)
@@ -27,7 +37,7 @@ func diagnosticLogger(out io.Writer, level, format string, environ []string) (*s
 		Level:  config.Level,
 		Format: config.Format,
 		Redactor: redact.New(redact.Options{
-			Environment:               environ,
+			Environment:               redactable(environ),
 			AdditionalEnvironmentKeys: []string{"COMMAND"},
 			Mask:                      "[REDACTED]",
 		}),

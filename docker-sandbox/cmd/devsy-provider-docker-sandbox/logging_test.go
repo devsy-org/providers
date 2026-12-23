@@ -304,3 +304,22 @@ func assertDiagnosticRecord(t *testing.T, line string) {
 		t.Fatal("secret leaked")
 	}
 }
+
+func TestShortSecretValuesDoNotMaskDiagnostics(t *testing.T) {
+	var out bytes.Buffer
+	logger, err := diagnosticLogger(&out, "trace", jsonFormat, []string{
+		"SOME_AUTH=1", "OTHER_TOKEN=false", "API_TOKEN=long-secret-value",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logFailure(logger, errors.New("E_UNCLEAN_ATTEMPT: attempt 1 false"))
+	if got := out.String(); !strings.Contains(got, "E_UNCLEAN_ATTEMPT: attempt 1 false") {
+		t.Fatalf("short values masked the diagnostic: %s", got)
+	}
+	out.Reset()
+	logFailure(logger, errors.New("rejected long-secret-value"))
+	if got := out.String(); strings.Contains(got, "long-secret-value") {
+		t.Fatalf("secret leaked: %s", got)
+	}
+}

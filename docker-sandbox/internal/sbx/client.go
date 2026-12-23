@@ -95,54 +95,26 @@ func childEnv(extra []string) []string {
 	return append(env, extra...)
 }
 
+const controlAttempts = 2
+
 func (c Client) Control(
 	ctx context.Context,
 	limit time.Duration,
 	args []string,
 	extra []string,
-) (data []byte, result error) {
-	ctx, cancel := context.WithTimeout(ctx, limit)
-	defer cancel()
-	cmd, cleanup, e := c.newCommand(ctx, args, extra)
-	if e != nil {
-		return nil, e
-	}
-	defer func() {
-		if cleanupErr := cleanup(); cleanupErr != nil {
-			data = nil
-			result = errors.Join(result, compat.Wrap("E_STORAGE", cleanupErr))
+) ([]byte, error) {
+	for attempt := 1; ; attempt++ {
+		data, e := c.runControl(ctx, limit, args, extra)
+		if !errors.Is(e, context.DeadlineExceeded) || ctx.Err() != nil {
+			return data, e
 		}
-	}()
-	cmd.Stdin = nil
-	stdout := &bounded{limit: maxStdout}
-	stderr := &stderrTail{}
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
-	e = cmd.Run()
-	if stdout.overflow {
-		return nil, compat.Fail("E_SBX_SCHEMA", "control stdout exceeded 16 MiB")
-	}
-	if e != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
-		}
-		if restartErr := RestartError(stderr.data); restartErr != nil {
-			return nil, restartErr
-		}
-		if observedLoginFailure(stderr.data) {
-			return nil, compat.Fail(
-				"E_SBX_AUTH",
-				"Docker Sandboxes sign-in required; run sbx login outside Devsy",
+		if attempt == controlAttempts {
+			return nil, fmt.Errorf(
+				"sbx %s did not finish within %s after %d attempts: %w",
+				strings.Join(args, " "), limit, attempt, e,
 			)
 		}
-		return nil, fmt.Errorf(
-			"sbx %s failed: %w; stderr: %s",
-			args[0],
-			e,
-			strings.TrimSpace(string(stderr.data)),
-		)
 	}
-	return stdout.Bytes(), nil
 }
 
 type Process struct {
@@ -193,6 +165,56 @@ func (c Client) Start(ctx context.Context, request StartRequest) (*Process, erro
 		p.done <- errors.Join(waitErr, compat.Wrap("E_STORAGE", cleanup()))
 	}()
 	return p, nil
+}
+
+func (c Client) runControl(
+	ctx context.Context,
+	limit time.Duration,
+	args []string,
+	extra []string,
+) (data []byte, result error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	cmd, cleanup, e := c.newCommand(ctx, args, extra)
+	if e != nil {
+		return nil, e
+	}
+	defer func() {
+		if cleanupErr := cleanup(); cleanupErr != nil {
+			data = nil
+			result = errors.Join(result, compat.Wrap("E_STORAGE", cleanupErr))
+		}
+	}()
+	cmd.Stdin = nil
+	stdout := &bounded{limit: maxStdout}
+	stderr := &stderrTail{}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	e = cmd.Run()
+	if stdout.overflow {
+		return nil, compat.Fail("E_SBX_SCHEMA", "control stdout exceeded 16 MiB")
+	}
+	if e != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if restartErr := RestartError(stderr.data); restartErr != nil {
+			return nil, restartErr
+		}
+		if observedLoginFailure(stderr.data) {
+			return nil, compat.Fail(
+				"E_SBX_AUTH",
+				"Docker Sandboxes sign-in required; run sbx login outside Devsy",
+			)
+		}
+		return nil, fmt.Errorf(
+			"sbx %s failed: %w; stderr: %s",
+			args[0],
+			e,
+			strings.TrimSpace(string(stderr.data)),
+		)
+	}
+	return stdout.Bytes(), nil
 }
 
 func (c Client) newCommand(
