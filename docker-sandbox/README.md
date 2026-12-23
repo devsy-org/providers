@@ -29,7 +29,7 @@ Compatibility warnings are always emitted once per process, even when the log le
 
 Diagnostics redact values of environment variables whose names identify secrets, tokens, passwords, credentials, or API keys, and the `COMMAND` value. This does not identify every possible secret. Host side redaction remains necessary.
 
-Contributors: [AGENTS.md](AGENTS.md).
+Contributors: [AGENTS.md](AGENTS.md). Source, issues and pull requests are in [devsy-org/providers](https://github.com/devsy-org/providers/tree/main/docker-sandbox).
 
 ## Releases
 

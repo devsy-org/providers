@@ -25,7 +25,6 @@ jobs:
           private-key: ${{ secrets.DEVSY_GITHUB_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }},cla-signatures
-          permission-actions: write
           permission-contents: write
           permission-pull-requests: write
 

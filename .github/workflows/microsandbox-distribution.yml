@@ -118,6 +118,6 @@ jobs:
           "$RUNNER_TEMP/devsy" provider add --use=false --name microsandbox-external "$GITHUB_WORKSPACE/dist/provider.yaml"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: provider-release-${{ inputs.version }}
+          name: microsandbox-release-${{ inputs.version }}
           path: dist/*
           if-no-files-found: error
