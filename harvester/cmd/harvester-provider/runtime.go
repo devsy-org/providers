@@ -15,6 +15,9 @@ const (
 	exitBootstrapFailed = 42
 	exitPodmanMissing   = 43
 	exitPodmanFailing   = 44
+	exitSSHFailed       = 255
+
+	inlineUserDataLimit = 2048
 )
 
 var (

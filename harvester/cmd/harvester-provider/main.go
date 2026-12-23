@@ -23,7 +23,7 @@ var errHostKeyVerification = errors.New("SSH host key verification failed; verif
 var errBundledBootstrap = errors.New("bundled cloud-init failed; verify the cloud image matches the profile and inspect cloud-init status and /var/log/cloud-init-output.log in the guest")
 
 type config struct {
-	Kubeconfig, Context, Namespace, VMName, Image, ImageNS, ImageType, StorageClass, CPU, Memory, Disk, SSHHost, SSHUser, SSHPort, SSHFlags, SSHPublicKey, UserData, UserDataFile, CloudInitTemplate, Network, CloudInitProfile, SSHMode, SSHKeyPath, ContainerRuntime, identityFile string
+	Kubeconfig, Context, Namespace, VMName, Image, ImageNS, ImageType, StorageClass, CPU, Memory, Disk, SSHHost, SSHUser, SSHPort, SSHFlags, SSHPublicKey, UserData, UserDataFile, CloudInitTemplate, Network, CloudInitProfile, SSHMode, SSHKeyPath, ContainerRuntime, GuestReadyTimeout, identityFile string
 }
 
 func env(n, fallback string) string {
@@ -58,6 +58,7 @@ func load() config {
 		SSHMode:           os.Getenv("HARVESTER_SSH_MODE"),
 		SSHKeyPath:        os.Getenv("HARVESTER_SSH_KEY_PATH"),
 		ContainerRuntime:  os.Getenv("HARVESTER_CONTAINER_RUNTIME"),
+		GuestReadyTimeout: os.Getenv("HARVESTER_GUEST_READY_TIMEOUT"),
 	}
 }
 
@@ -69,6 +70,9 @@ func runtimeName(c config) string {
 }
 
 func checkGuestConfig(c config) error {
+	if _, err := parseGuestReadyTimeout(c.GuestReadyTimeout); err != nil {
+		return err
+	}
 	if _, err := containerRuntime(c); err != nil {
 		return err
 	}
@@ -283,7 +287,7 @@ func buildVMManifest(c config, image imageInfo) (vmManifest, error) {
 	}
 	if userData != "" {
 		cloudInitData := map[string]string{"userData": userData}
-		if c.CloudInitProfile != "" {
+		if c.CloudInitProfile != "" || len(userData) > inlineUserDataLimit {
 			encoded, err := compressedUserData(userData)
 			if err != nil {
 				return vmManifest{}, err
@@ -423,6 +427,9 @@ func createJSON(c config, object any) error {
 	return cmd.Run()
 }
 func apply(c config) error {
+	if _, err := parseGuestReadyTimeout(c.GuestReadyTimeout); err != nil {
+		return err
+	}
 	reused, err := reuseExistingVM(&c)
 	if err != nil {
 		return err
@@ -600,8 +607,10 @@ func provisionVM(c config) (err error) {
 }
 func waitForGuest(c config) error {
 	progress("Waiting for guest IP, SSH and container runtime readiness")
-	ctx, cancel := context.WithTimeout(context.Background(), guestReadyTimeout(c))
+	budget := guestReadyTimeout(c)
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
 	defer cancel()
+	started := time.Now()
 	var lastErr error
 	ipReported := false
 	for ctx.Err() == nil {
@@ -621,14 +630,22 @@ func waitForGuest(c config) error {
 			if errors.Is(err, errHostKeyVerification) || errors.Is(err, errBundledBootstrap) {
 				return err
 			}
+		} else {
+			err = fmt.Errorf("guest IP discovery: %w", err)
 		}
-		lastErr = err
+		if lastErr == nil || ctx.Err() == nil {
+			lastErr = err
+		}
 		select {
 		case <-ctx.Done():
 		case <-time.After(2 * time.Second):
 		}
 	}
-	return fmt.Errorf("timed out waiting for SSH and %[1]s readiness; check that the VM network is reachable from this client and cloud-init installed %[1]s: %[2]w", runtimeName(c), lastErr)
+	return fmt.Errorf(
+		"timed out waiting for SSH and %[1]s readiness after %[2]s (budget %[3]s); "+
+			"check that the VM network is reachable from this client and cloud-init installed %[1]s, "+
+			"or raise HARVESTER_GUEST_READY_TIMEOUT for a slow first boot: %[4]w",
+		runtimeName(c), time.Since(started).Round(time.Second), budget, lastErr)
 }
 
 func probeGuest(ctx context.Context, c config, host string) error {
@@ -666,10 +683,21 @@ func probeGuest(ctx context.Context, c config, host string) error {
 		if c.CloudInitProfile != "" {
 			return fmt.Errorf("SSH/%s probe failed; inspect guest cloud-init status and /var/log/cloud-init-output.log: %w", runtimeName(c), err)
 		}
-		return fmt.Errorf("SSH/%s probe: %s: %w", runtimeName(c), strings.TrimSpace(string(out)), err)
+		return fmt.Errorf("%s: %s: %w", probeFailure(c, exit), strings.TrimSpace(string(out)), err)
 	}
 	return nil
 }
+func probeFailure(c config, exit *exec.ExitError) string {
+	switch {
+	case exit == nil:
+		return "SSH/" + runtimeName(c) + " probe"
+	case exit.ExitCode() == exitSSHFailed:
+		return "SSH connection failed"
+	default:
+		return runtimeName(c) + " is not ready in the guest"
+	}
+}
+
 func readVMStatus(ctx context.Context, c config) (*vmStatus, error) {
 	out, err := kubectlInputContext(ctx, c, nil, "get", "virtualmachine", c.VMName, "-n", c.Namespace, "-o", "json")
 	if err != nil {

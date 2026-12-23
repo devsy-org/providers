@@ -11,13 +11,25 @@ import (
 
 func cloudInitUserData(c config) (string, error) {
 	data, err := resolveUserData(c)
-	if err != nil || c.SSHMode != sshModeManaged || data == "" || c.CloudInitProfile != "" {
+	if err != nil || data == "" || c.CloudInitProfile != "" {
 		return data, err
+	}
+	if c.SSHMode != sshModeManaged {
+		return data, checkUserDataSize(data)
 	}
 	if !strings.Contains(data, publicKeyMarker) {
 		return "", errors.New("HARVESTER_SSH_MODE=managed needs " + publicKeyMarker + " in the custom cloud-init where the public key belongs")
 	}
-	return strings.ReplaceAll(data, publicKeyMarker, c.SSHPublicKey), nil
+	data = strings.ReplaceAll(data, publicKeyMarker, c.SSHPublicKey)
+	return data, checkUserDataSize(data)
+}
+
+func checkUserDataSize(data string) error {
+	if len(data) <= inlineUserDataLimit {
+		return nil
+	}
+	_, err := compressedUserData(data)
+	return err
 }
 
 // Source contents are never included in errors or normal provider output.

@@ -108,7 +108,21 @@ func validPublicKey(key string) bool {
 	return false
 }
 
+func parseGuestReadyTimeout(value string) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	timeout, err := time.ParseDuration(value)
+	if err != nil || timeout < time.Second || timeout > time.Hour {
+		return 0, errors.New("HARVESTER_GUEST_READY_TIMEOUT must be a duration from 1s to 1h, such as 90s or 5m")
+	}
+	return timeout, nil
+}
+
 func guestReadyTimeout(c config) time.Duration {
+	if timeout, err := parseGuestReadyTimeout(c.GuestReadyTimeout); err == nil && timeout > 0 {
+		return timeout
+	}
 	if c.CloudInitProfile != "" {
 		return 15 * time.Minute
 	}
@@ -121,13 +135,13 @@ func compressedUserData(data string) (string, error) {
 	var out bytes.Buffer
 	writer := gzip.NewWriter(&out)
 	if _, err := writer.Write([]byte(data)); err != nil {
-		return "", errors.New("compress bundled cloud-init profile")
+		return "", errors.New("compress cloud-init")
 	}
 	if err := writer.Close(); err != nil {
-		return "", errors.New("compress bundled cloud-init profile")
+		return "", errors.New("compress cloud-init")
 	}
-	if out.Len() > 2048 {
-		return "", errors.New("bundled cloud-init exceeds KubeVirt's 2 KiB compressed limit; shorten the public-key comment or use a smaller public key")
+	if out.Len() > inlineUserDataLimit {
+		return "", errors.New("cloud-init exceeds KubeVirt's 2 KiB limit even when compressed; shorten the cloud-init or the public-key comment")
 	}
 	return base64.StdEncoding.EncodeToString(out.Bytes()), nil
 }
