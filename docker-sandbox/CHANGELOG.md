@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/devsy-org/providers/compare/docker-sandbox-v1.0.2...docker-sandbox-v1.1.0) (2026-12-23)
+
+
+### Features
+
+* **docker-sandbox:** qualify sbx v0.57.0 on macOS arm64 ([892c497](https://github.com/devsy-org/providers/commit/892c497cd682a53f085482d5134b74e3029a0f23))
+* **docker-sandbox:** release shared provider logging ([99660b5](https://github.com/devsy-org/providers/commit/99660b5b9ad73066a79337563617a9927da334ae))
+
+
+### Bug Fixes
+
+* **docker-sandbox:** survive interrupted commands, hung sbx reads and short secret values ([#16](https://github.com/devsy-org/providers/issues/16)) ([9171f7b](https://github.com/devsy-org/providers/commit/9171f7b607022faca5a557419570236e3d813418))
+
 ## [1.0.2](https://github.com/devsy-org/devsy-provider-docker-sandbox/compare/v1.0.1...v1.0.2) (2026-11-12)
 
 
