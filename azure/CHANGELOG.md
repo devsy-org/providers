@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/devsy-org/providers/compare/azure-v1.0.8...azure-v1.1.0) (2026-12-24)
+
+
+### Features
+
+* add small, medium and large machine profiles to more cloud providers ([#29](https://github.com/devsy-org/providers/issues/29)) ([7bdcfbd](https://github.com/devsy-org/providers/commit/7bdcfbd9044c1301e14d9afedf70e2181537d03e))
+
 ## [1.0.8](https://github.com/devsy-org/devsy-provider-azure/compare/v1.0.7...v1.0.8) (2026-12-22)
 
 
