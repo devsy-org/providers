@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	instanceTypeOptionName = "CIVO_INSTANCE_TYPE"
+
 	providerName = "civo"
 	githubOwner  = "devsy-org"
 	githubRepo   = "devsy-provider-civo"
@@ -34,6 +36,13 @@ type Provider struct {
 	Agent        Agent             `yaml:"agent"`
 	Binaries     Binaries          `yaml:"binaries"`
 	Exec         map[string]string `yaml:"exec"`
+
+	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
+}
+
+type MachineProfile struct {
+	Description string            `yaml:"description"`
+	Options     map[string]string `yaml:"options"`
 }
 
 type OptionGroup struct {
@@ -170,7 +179,22 @@ func buildProvider(cfg *buildConfig) (Provider, error) {
 			"stop":    "${CIVO_PROVIDER} stop",
 			"status":  "${CIVO_PROVIDER} status",
 		},
+		MachineProfiles: buildMachineProfiles(),
 	}, nil
+}
+
+func buildMachineProfiles() map[string]MachineProfile {
+	profile := func(description, size string) MachineProfile {
+		return MachineProfile{
+			Description: description,
+			Options:     map[string]string{instanceTypeOptionName: size},
+		}
+	}
+	return map[string]MachineProfile{
+		"small":  profile("4 vCPUs, 8 GB memory", "g4s.large"),
+		"medium": profile("6 vCPUs, 16 GB memory", "g4s.xlarge"),
+		"large":  profile("8 vCPUs, 32 GB memory", "g4s.2xlarge"),
+	}
 }
 
 func buildOptionGroups() []OptionGroup {
@@ -181,7 +205,7 @@ func buildOptionGroups() []OptionGroup {
 			Options: []string{
 				"CIVO_DISK_SIZE",
 				"CIVO_DISK_IMAGE",
-				"CIVO_INSTANCE_TYPE",
+				instanceTypeOptionName,
 			},
 		},
 		{
@@ -242,7 +266,7 @@ func buildInstanceOptions() Options {
 			Description: "The disk image to use.",
 			Default:     "d927ad2f-5073-4ed6-b2eb-b8e61aef29a8",
 		},
-		"CIVO_INSTANCE_TYPE": {
+		instanceTypeOptionName: {
 			Description: "The machine type to use.",
 			Default:     "g3.large",
 			Suggestions: []string{

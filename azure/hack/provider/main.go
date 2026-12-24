@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	instanceSizeOptionName = "AZURE_INSTANCE_SIZE"
+
 	providerName = "azure"
 	githubOwner  = "devsy-org"
 	githubRepo   = "devsy-provider-azure"
@@ -29,6 +31,13 @@ type Provider struct {
 	Agent        Agent             `yaml:"agent"`
 	Binaries     Binaries          `yaml:"binaries"`
 	Exec         map[string]string `yaml:"exec"`
+
+	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
+}
+
+type MachineProfile struct {
+	Description string            `yaml:"description"`
+	Options     map[string]string `yaml:"options"`
 }
 
 type OptionGroup struct {
@@ -156,6 +165,21 @@ func buildProvider(cfg *buildConfig) Provider {
 			"stop":    "${AZURE_PROVIDER} stop",
 			"status":  "${AZURE_PROVIDER} status",
 		},
+		MachineProfiles: buildMachineProfiles(),
+	}
+}
+
+func buildMachineProfiles() map[string]MachineProfile {
+	profile := func(description, size string) MachineProfile {
+		return MachineProfile{
+			Description: description,
+			Options:     map[string]string{instanceSizeOptionName: size},
+		}
+	}
+	return map[string]MachineProfile{
+		"small":  profile("2 vCPUs, 8 GB memory", "Standard_D2s_v5"),
+		"medium": profile("4 vCPUs, 16 GB memory", "Standard_D4s_v5"),
+		"large":  profile("8 vCPUs, 32 GB memory", "Standard_D8s_v5"),
 	}
 }
 
@@ -171,7 +195,7 @@ func buildOptionGroups() []OptionGroup {
 				"AZURE_DISK_SIZE",
 				"AZURE_DISK_TYPE",
 				"AZURE_IMAGE",
-				"AZURE_INSTANCE_SIZE",
+				instanceSizeOptionName,
 				"AZURE_TAGS",
 			},
 		},
@@ -234,7 +258,7 @@ func buildAzureOptions() Options {
 				"Premium_LRS", "PremiumV2_LRS", "Premium_ZRS",
 			},
 		},
-		"AZURE_INSTANCE_SIZE": {
+		instanceSizeOptionName: {
 			Description: "The machine type to use.",
 			Default:     "Standard_D4s_v3",
 			Suggestions: azureInstanceSizes(),

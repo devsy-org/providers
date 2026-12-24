@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	machineTypeOptionName = "MACHINE_TYPE"
+
 	providerName = "gcloud"
 	githubOwner  = "devsy-org"
 	githubRepo   = "devsy-provider-gcloud"
@@ -33,6 +35,13 @@ type Provider struct {
 	Agent        Agent             `yaml:"agent"`
 	Binaries     Binaries          `yaml:"binaries"`
 	Exec         map[string]string `yaml:"exec"`
+
+	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
+}
+
+type MachineProfile struct {
+	Description string            `yaml:"description"`
+	Options     map[string]string `yaml:"options"`
 }
 
 type OptionGroup struct {
@@ -168,7 +177,22 @@ func buildProvider(cfg *buildConfig) (Provider, error) {
 			"status":   "${GCLOUD_PROVIDER} status",
 			"describe": "${GCLOUD_PROVIDER} describe",
 		},
+		MachineProfiles: buildMachineProfiles(),
 	}, nil
+}
+
+func buildMachineProfiles() map[string]MachineProfile {
+	profile := func(description, size string) MachineProfile {
+		return MachineProfile{
+			Description: description,
+			Options:     map[string]string{machineTypeOptionName: size},
+		}
+	}
+	return map[string]MachineProfile{
+		"small":  profile("2 vCPUs, 8 GB memory", "e2-standard-2"),
+		"medium": profile("4 vCPUs, 16 GB memory", "e2-standard-4"),
+		"large":  profile("8 vCPUs, 32 GB memory", "e2-standard-8"),
+	}
 }
 
 func buildOptionGroups() []OptionGroup {
@@ -181,7 +205,7 @@ func buildOptionGroups() []OptionGroup {
 				"KEY_FILE",
 				"DISK_SIZE",
 				"DISK_IMAGE",
-				"MACHINE_TYPE",
+				machineTypeOptionName,
 				"NETWORK",
 				"SUBNETWORK",
 				"TAG",
@@ -340,7 +364,7 @@ func buildInstanceOptions() Options {
 			Description: "Use a public ip to access the instance.",
 			Default:     trueValue,
 		},
-		"MACHINE_TYPE": {
+		machineTypeOptionName: {
 			Description: "The machine type to use.",
 			Default:     "c2-standard-4",
 			Suggestions: []string{

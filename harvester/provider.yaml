@@ -147,3 +147,19 @@ binaries:
     - os: windows
       arch: amd64
       path: https://github.com/devsy-org/devsy-provider-harvester/releases/download/v0.0.0/harvester-provider-windows-amd64.exe
+machineProfiles:
+  small:
+    description: 2 vCPUs, 8 GB memory
+    options:
+      HARVESTER_CPU: "2"
+      HARVESTER_MEMORY: 8Gi
+  medium:
+    description: 4 vCPUs, 16 GB memory
+    options:
+      HARVESTER_CPU: "4"
+      HARVESTER_MEMORY: 16Gi
+  large:
+    description: 8 vCPUs, 32 GB memory
+    options:
+      HARVESTER_CPU: "8"
+      HARVESTER_MEMORY: 32Gi
