@@ -2,7 +2,7 @@
   "aws": "1.5.0",
   "azure": "1.1.0",
   "civo": "1.1.22",
-  "digitalocean": "1.1.31",
+  "digitalocean": "1.2.0",
   "docker-sandbox": "1.1.0",
   "dockerless": "2.1.2",
   "ecs": "1.1.3",
