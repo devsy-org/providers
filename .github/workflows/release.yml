@@ -52,7 +52,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PRS: ${{ steps.release.outputs.prs }}
         run: |
-          jq -r '.[] | select(.headBranchName | endswith("--components--docker-sandbox") | not) | .number' <<<"$PRS" | xargs -r -I{} gh pr merge --auto --squash {}
+          jq -r '[.[] | select(.headBranchName | endswith("--components--docker-sandbox") | not)][0].number // empty' <<<"$PRS" |
+              xargs -r -I{} gh pr merge --auto --squash {} ||
+              echo "::warning::release pull request was not merged; the next push to main retries it"
 
   publish:
     needs: release-please
