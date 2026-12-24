@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/devsy-org/providers/compare/aws-v1.4.47...aws-v1.5.0) (2026-12-24)
+
+
+### Features
+
+* **aws:** add small, medium and large machine profiles ([#27](https://github.com/devsy-org/providers/issues/27)) ([e4c2118](https://github.com/devsy-org/providers/commit/e4c211884cadea7bee607a60ab2b344c9b6f4efd))
+
 ## [1.4.47](https://github.com/devsy-org/devsy-provider-aws/compare/v1.4.46...v1.4.47) (2026-12-22)
 
 
