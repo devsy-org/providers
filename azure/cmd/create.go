@@ -16,7 +16,7 @@ func NewCreateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "create",
 		Short: "Create an instance",
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			azureProvider, err := azure.NewProvider()
 			if err != nil {
 				return err
@@ -29,5 +29,5 @@ func NewCreateCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *CreateCmd) Run(ctx context.Context, providerAzure *azure.AzureProvider) error {
-	return azure.Create(ctx, providerAzure)
+	return azure.NewEngine(providerAzure).Create(ctx)
 }

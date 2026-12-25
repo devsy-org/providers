@@ -19,15 +19,10 @@ func createVirtualNetwork(
 	ctx context.Context,
 	azureProvider *AzureProvider,
 ) (*armnetwork.VirtualNetwork, error) {
-	vnet, exists := checkVirtualNetWork(ctx, azureProvider)
-	if exists {
-		return vnet, nil
-	}
-
 	vnetClient, err := armnetwork.NewVirtualNetworksClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err
@@ -68,7 +63,7 @@ func createSubnets(ctx context.Context, azureProvider *AzureProvider) (*armnetwo
 	subnetClient, err := armnetwork.NewSubnetsClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err
@@ -107,7 +102,7 @@ func createNetworkSecurityGroup(
 	nsgClient, err := armnetwork.NewSecurityGroupsClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err
@@ -195,7 +190,7 @@ func createPublicIP(
 	publicIPAddressClient, err := armnetwork.NewPublicIPAddressesClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err
@@ -243,7 +238,7 @@ func createNetWorkInterface(
 	nicClient, err := armnetwork.NewInterfacesClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err
@@ -301,7 +296,7 @@ func createVirtualMachine(
 	vmClient, err := armcompute.NewVirtualMachinesClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err

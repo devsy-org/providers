@@ -16,7 +16,7 @@ func NewStopCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "stop",
 		Short: "Stop an instance",
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			azureProvider, err := azure.NewProvider()
 			if err != nil {
 				return err
@@ -29,5 +29,5 @@ func NewStopCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *StopCmd) Run(ctx context.Context, providerAzure *azure.AzureProvider) error {
-	return azure.Stop(ctx, providerAzure)
+	return azure.NewEngine(providerAzure).Stop(ctx)
 }

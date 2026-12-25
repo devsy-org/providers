@@ -33,7 +33,7 @@ func assignVMSelfContributorRole(ctx context.Context, azureProvider *AzureProvid
 	rolesClient, err := armauthorization.NewRoleAssignmentsClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return err
@@ -95,7 +95,7 @@ func getVirtualMachine(
 	vmClient, err := armcompute.NewVirtualMachinesClient(
 		azureProvider.Config.SubscriptionID,
 		azureProvider.Cred,
-		nil,
+		azureProvider.ClientOptions,
 	)
 	if err != nil {
 		return nil, err

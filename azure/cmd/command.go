@@ -19,7 +19,7 @@ func NewCommandCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "command",
 		Short: "Command an instance",
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			azureProvider, err := azure.NewProvider()
 			if err != nil {
 				return err

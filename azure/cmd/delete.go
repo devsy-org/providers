@@ -16,7 +16,7 @@ func NewDeleteCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "delete",
 		Short: "Delete an instance",
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			azureProvider, err := azure.NewProvider()
 			if err != nil {
 				return err
@@ -29,5 +29,5 @@ func NewDeleteCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *DeleteCmd) Run(ctx context.Context, providerAzure *azure.AzureProvider) error {
-	return azure.Delete(ctx, providerAzure)
+	return azure.NewEngine(providerAzure).Delete(ctx)
 }
