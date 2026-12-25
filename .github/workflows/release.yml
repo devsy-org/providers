@@ -124,7 +124,7 @@ jobs:
           version: "~> v2"
           install-only: true
       - run: |
-          go build -C .ci/lib/ci -o "$RUNNER_TEMP/ci" .
+          GOTOOLCHAIN=auto go build -C .ci/lib/ci -o "$RUNNER_TEMP/ci" .
           "$RUNNER_TEMP/ci" publish "$PROVIDER" "$VERSION"
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}

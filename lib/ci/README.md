@@ -1,7 +1,7 @@
 # ci
 
-The repository's CI and release steps, run by the workflows. Run it from
-anywhere in the repository:
+The repository's CI and release steps, run by the workflows. Run these from
+the repository root:
 
 ```sh
 go run -C lib/ci . check-index

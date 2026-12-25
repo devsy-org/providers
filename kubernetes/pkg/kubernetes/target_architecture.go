@@ -13,7 +13,6 @@ import (
 	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/devsy/pkg/random"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func (k *KubernetesDriver) TargetArchitecture(
@@ -51,10 +50,8 @@ func (k *KubernetesDriver) buildArchDetectionPod(
 	workspaceId string,
 ) (*corev1.Pod, error) {
 	pod := &corev1.Pod{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "Pod",
-			APIVersion: corev1.SchemeGroupVersion.String(),
-		},
+		Kind:       "Pod",
+		APIVersion: corev1.SchemeGroupVersion.String(),
 	}
 	if len(k.options.ArchDetectionPodManifestTemplate) > 0 {
 		log.Debugf(

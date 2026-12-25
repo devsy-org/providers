@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -31,6 +33,17 @@ func TestIndexMatchesRepository(t *testing.T) {
 	}
 	if err := repo.checkIndex(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPublishDoesNotNeedTheProviderIndex(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	repo, err := openRepo(root)
+	if err != nil || repo.root != root {
+		t.Fatalf("got %q, %v", repo.root, err)
 	}
 }
 

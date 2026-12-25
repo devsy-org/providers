@@ -1,6 +1,6 @@
 module github.com/devsy-org/providers/gcloud
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cloud.google.com/go/compute v1.66.0

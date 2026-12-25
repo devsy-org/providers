@@ -71,7 +71,7 @@ func createSelfRoleAssignment(
 		armauthorization.RoleAssignmentCreateParameters{
 			Properties: &armauthorization.RoleAssignmentProperties{
 				PrincipalID:      vm.Identity.PrincipalID,
-				RoleDefinitionID: to.Ptr(roleDefinitionID),
+				RoleDefinitionID: new(roleDefinitionID),
 				PrincipalType:    to.Ptr(armauthorization.PrincipalTypeServicePrincipal),
 			},
 		},

@@ -110,8 +110,7 @@ func createIAMRole(ctx context.Context, svc *iam.Client) error {
 		RoleName:                 aws.String(devsyIAMResourceName),
 	})
 	if err != nil {
-		var exists *iamtypes.EntityAlreadyExistsException
-		if errors.As(err, &exists) {
+		if _, ok := errors.AsType[*iamtypes.EntityAlreadyExistsException](err); ok {
 			return nil
 		}
 		return fmt.Errorf("create role: %w", err)
@@ -182,8 +181,7 @@ func createOrGetInstanceProfile(ctx context.Context, svc *iam.Client) (string, e
 		InstanceProfileName: aws.String(devsyIAMResourceName),
 	})
 	if err != nil {
-		var exists *iamtypes.EntityAlreadyExistsException
-		if errors.As(err, &exists) {
+		if _, ok := errors.AsType[*iamtypes.EntityAlreadyExistsException](err); ok {
 			getResponse, err := svc.GetInstanceProfile(ctx, &iam.GetInstanceProfileInput{
 				InstanceProfileName: aws.String(devsyIAMResourceName),
 			})
@@ -203,8 +201,7 @@ func attachRoleToProfile(ctx context.Context, svc *iam.Client) error {
 		RoleName:            aws.String(devsyIAMResourceName),
 	})
 	if err != nil {
-		var already *iamtypes.EntityAlreadyExistsException
-		if !errors.As(err, &already) {
+		if _, ok := errors.AsType[*iamtypes.EntityAlreadyExistsException](err); !ok {
 			return fmt.Errorf("add role to instance profile: %w", err)
 		}
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/devsy-org/devsy/pkg/log"
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func (k *KubernetesDriver) createServiceAccount(
@@ -51,14 +50,10 @@ func (k *KubernetesDriver) ensureServiceAccount(
 	}
 
 	raw, err := json.Marshal(&corev1.ServiceAccount{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "ServiceAccount",
-			APIVersion: corev1.SchemeGroupVersion.String(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   serviceAccount,
-			Labels: ExtraDevsyLabels,
-		},
+		Kind:       "ServiceAccount",
+		APIVersion: corev1.SchemeGroupVersion.String(),
+		Name:       serviceAccount,
+		Labels:     ExtraDevsyLabels,
 	})
 	if err != nil {
 		return err
@@ -99,14 +94,10 @@ func (k *KubernetesDriver) ensureRoleBinding(
 	}
 
 	raw, err := json.Marshal(&rbacv1.RoleBinding{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "RoleBinding",
-			APIVersion: rbacv1.SchemeGroupVersion.String(),
-		},
-		ObjectMeta: metav1.ObjectMeta{
-			Name:   id,
-			Labels: ExtraDevsyLabels,
-		},
+		Kind:       "RoleBinding",
+		APIVersion: rbacv1.SchemeGroupVersion.String(),
+		Name:       id,
+		Labels:     ExtraDevsyLabels,
 		Subjects: []rbacv1.Subject{
 			{
 				Kind: "ServiceAccount",

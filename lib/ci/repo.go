@@ -35,12 +35,12 @@ func openRepo(dir string) (repository, error) {
 		return repository{}, err
 	}
 	for {
-		if _, err := os.Stat(filepath.Join(root, "providers.json")); err == nil {
+		if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
 			return repository{root: root}, nil
 		}
 		parent := filepath.Dir(root)
 		if parent == root {
-			return repository{}, errors.New("providers.json not found above the working directory")
+			return repository{}, errors.New("not inside a checkout of the repository")
 		}
 		root = parent
 	}

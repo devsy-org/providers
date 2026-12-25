@@ -9,7 +9,6 @@ import (
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/devsy-org/devsy/pkg/log"
-	"github.com/devsy-org/providers/ecs/pkg/options"
 )
 
 var (
@@ -63,7 +62,7 @@ func (p *EcsProvider) createIamRole(ctx context.Context) (string, error) {
 	log.Infof("Create iam policy %s...", devsyPolicyName)
 	policyOutput, err := iamClient.CreatePolicy(ctx, &iam.CreatePolicyInput{
 		PolicyName:     &devsyPolicyName,
-		PolicyDocument: options.Ptr(iamPolicyDocument),
+		PolicyDocument: new(iamPolicyDocument),
 	})
 	if err != nil {
 		return "", fmt.Errorf("create policy: %w", err)
@@ -73,7 +72,7 @@ func (p *EcsProvider) createIamRole(ctx context.Context) (string, error) {
 	log.Infof("Create iam role %s...", devsyRoleName)
 	roleOutput, err := iamClient.CreateRole(ctx, &iam.CreateRoleInput{
 		RoleName:                 &devsyRoleName,
-		AssumeRolePolicyDocument: options.Ptr(iamAssumeRolePolicyDocument),
+		AssumeRolePolicyDocument: new(iamAssumeRolePolicyDocument),
 	})
 	if err != nil {
 		p.deletePolicy(ctx, iamClient, policyOutput.Policy.Arn)

@@ -1,6 +1,6 @@
 module github.com/devsy-org/providers/dockerless
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/devsy-org/devsy v1.31.0
