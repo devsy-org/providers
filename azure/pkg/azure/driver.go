@@ -66,18 +66,14 @@ func (d *Driver) Find(ctx context.Context) ([]machine.Instance, error) {
 	if !found {
 		return nil, nil
 	}
-	instance := machine.Instance{ID: d.Name}
-	switch state {
-	case PowerRunning:
-		instance.State = machine.StateRunning
-	case PowerStopped:
-		instance.State = machine.StateStopped
-	case PowerStopping:
-		instance.State = machine.StateStopping
-	case PowerTransitional:
-		fallthrough
-	default:
-		instance.State = machine.StateStarting
+	states := map[PowerState]machine.State{
+		PowerRunning:  machine.StateRunning,
+		PowerStopped:  machine.StateStopped,
+		PowerStopping: machine.StateStopping,
+	}
+	instance := machine.Instance{ID: d.Name, State: machine.StateStarting}
+	if known, ok := states[state]; ok {
+		instance.State = known
 	}
 	return []machine.Instance{instance}, nil
 }
