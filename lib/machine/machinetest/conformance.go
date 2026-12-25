@@ -174,6 +174,10 @@ func faultConformance(t *testing.T, h Harness) {
 				"CreateInterruptedAt/"+step,
 				func(t *testing.T) { createInterrupted(newRun(t, h), step) },
 			)
+			t.Run(
+				"CreateFailingAt/"+step+"/BesideAnotherComputersMachine",
+				func(t *testing.T) { createBesideAnother(newRun(t, h), step) },
+			)
 		}
 	}
 	if h.Faults.FindStep != "" {

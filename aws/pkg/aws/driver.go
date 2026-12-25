@@ -15,7 +15,10 @@ import (
 	"github.com/devsy-org/providers/lib/machine"
 )
 
-const kindVolume = "volume"
+const (
+	kindVolume    = "volume"
+	tagKeyAttempt = "devsy-attempt"
+)
 
 type Driver struct {
 	Provider *AwsProvider
@@ -26,7 +29,26 @@ var (
 	_ machine.ResourceDeleter = (*Driver)(nil)
 	_ machine.Lister          = (*Driver)(nil)
 	_ machine.StrayFinder     = (*Driver)(nil)
+	_ machine.Marker          = (*Driver)(nil)
 )
+
+func (d *Driver) MarksAttempts() {}
+
+func attemptOf(tags []types.Tag) string {
+	for _, tag := range tags {
+		if aws.ToString(tag.Key) == tagKeyAttempt {
+			return aws.ToString(tag.Value)
+		}
+	}
+	return ""
+}
+
+func attemptTags(attempt string) []types.Tag {
+	if attempt == "" {
+		return nil
+	}
+	return []types.Tag{{Key: aws.String(tagKeyAttempt), Value: aws.String(attempt)}}
+}
 
 func NewEngine(provider *AwsProvider) *machine.Engine {
 	return &machine.Engine{
@@ -34,6 +56,7 @@ func NewEngine(provider *AwsProvider) *machine.Engine {
 		MachineID: provider.Config.MachineID,
 		Folder:    provider.Config.MachineFolder,
 		Logf:      log.Debugf,
+		Warnf:     log.Warnf,
 	}
 }
 
@@ -103,6 +126,7 @@ func (d *Driver) Find(ctx context.Context) ([]machine.Instance, error) {
 			ID:      aws.ToString(inst.InstanceId),
 			State:   state,
 			Created: aws.ToTime(inst.LaunchTime),
+			Attempt: attemptOf(inst.Tags),
 		})
 	}
 	return out, nil
@@ -128,12 +152,26 @@ func (d *Driver) Delete(ctx context.Context, instance machine.Instance) error {
 	if !ok {
 		return nil
 	}
-	return Delete(ctx, d.Provider, NewMachineFromInstance(inst))
+	if instance.Attempt != "" && attemptOf(inst.Tags) != instance.Attempt {
+		return fmt.Errorf("instance %s: %w", instance.ID, machine.ErrNotMine)
+	}
+	target := NewMachineFromInstance(inst)
+	if instance.Attempt != "" {
+		if target.SharedName, err = d.nameShared(ctx, instance.ID); err != nil {
+			return err
+		}
+	}
+	return Delete(ctx, d.Provider, target)
 }
 
 func (d *Driver) DeleteResource(ctx context.Context, resource machine.Resource) error {
 	if resource.Kind != kindVolume {
 		return fmt.Errorf("unknown resource kind %q", resource.Kind)
+	}
+	if resource.Attempt != "" {
+		if err := d.confirmVolume(ctx, resource); err != nil {
+			return err
+		}
 	}
 	return deleteVolume(ctx, d.Provider.AwsConfig, resource.ID)
 }
@@ -190,6 +228,38 @@ func (d *Driver) List(ctx context.Context) ([]machine.Owned, error) {
 		out = append(out, owned)
 	}
 	return out, nil
+}
+
+func (d *Driver) nameShared(ctx context.Context, instanceID string) (bool, error) {
+	found, err := d.Find(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, other := range found {
+		if other.ID != instanceID && other.State != machine.StateDeleting {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (d *Driver) confirmVolume(ctx context.Context, resource machine.Resource) error {
+	svc := ec2.NewFromConfig(d.Provider.AwsConfig)
+	out, err := svc.DescribeVolumes(ctx, &ec2.DescribeVolumesInput{
+		VolumeIds: []string{resource.ID},
+	})
+	if apiErrorCode(err) == "InvalidVolume.NotFound" {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, volume := range out.Volumes {
+		if attemptOf(volume.Tags) != resource.Attempt {
+			return fmt.Errorf("volume %s: %w", resource.ID, machine.ErrNotMine)
+		}
+	}
+	return nil
 }
 
 func (d *Driver) owned(ctx context.Context, instanceID string) (types.Instance, bool, error) {

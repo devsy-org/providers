@@ -33,11 +33,13 @@ type cloudInstance struct {
 	settle  int
 	created time.Time
 	volume  string
+	attempt string
 }
 
 type cloudVolume struct {
 	machine  string
 	instance string
+	attempt  string
 }
 
 type Cloud struct {
@@ -172,7 +174,10 @@ var (
 	_ machine.Lister          = (*CloudDriver)(nil)
 	_ machine.StrayFinder     = (*CloudDriver)(nil)
 	_ machine.RetryClassifier = (*CloudDriver)(nil)
+	_ machine.Marker          = (*CloudDriver)(nil)
 )
+
+func (d *CloudDriver) MarksAttempts() {}
 
 func (d *CloudDriver) Retryable(error) bool { return false }
 
@@ -193,7 +198,12 @@ func (d *CloudDriver) Find(context.Context) ([]machine.Instance, error) {
 		if inst.machine == d.machineID {
 			out = append(
 				out,
-				machine.Instance{ID: inst.id, State: inst.state, Created: inst.created},
+				machine.Instance{
+					ID:      inst.id,
+					State:   inst.state,
+					Created: inst.created,
+					Attempt: inst.attempt,
+				},
 			)
 		}
 	}
@@ -269,6 +279,9 @@ func (d *CloudDriver) Delete(_ context.Context, instance machine.Instance) error
 	if inst.machine != d.machineID {
 		return fmt.Errorf("instance %s belongs to %s, not %s", inst.id, inst.machine, d.machineID)
 	}
+	if instance.Attempt != "" && inst.attempt != instance.Attempt {
+		return fmt.Errorf("instance %s: %w", inst.id, machine.ErrNotMine)
+	}
 	inst.state, inst.settle = machine.StateDeleting, c.Settle
 	if inst.volume != "" {
 		delete(c.volumes, inst.volume)
@@ -285,6 +298,10 @@ func (d *CloudDriver) DeleteResource(_ context.Context, resource machine.Resourc
 	}
 	if err := c.step(StepDeleteVolume); err != nil {
 		return err
+	}
+	volume := c.volumes[resource.ID]
+	if volume != nil && resource.Attempt != "" && volume.attempt != resource.Attempt {
+		return fmt.Errorf("volume %s: %w", resource.ID, machine.ErrNotMine)
 	}
 	delete(c.volumes, resource.ID)
 	return nil
@@ -357,7 +374,7 @@ func (d *CloudDriver) createVolume(ctx context.Context, tx *machine.Tx) (string,
 		return "", err
 	}
 	volume := c.nextID("vol")
-	c.volumes[volume] = &cloudVolume{machine: d.machineID}
+	c.volumes[volume] = &cloudVolume{machine: d.machineID, attempt: tx.Attempt()}
 	if err := c.after(StepCreateVolume); err != nil {
 		return "", err
 	}
@@ -378,6 +395,7 @@ func (d *CloudDriver) runInstance(ctx context.Context, tx *machine.Tx) (*cloudIn
 		state:   machine.StateStarting,
 		settle:  c.Settle,
 		created: time.Unix(int64(c.seq), 0),
+		attempt: tx.Attempt(),
 	}
 	c.instances = append(c.instances, inst)
 	if err := c.after(StepRunInstance); err != nil {

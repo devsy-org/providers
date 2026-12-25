@@ -21,6 +21,7 @@ const (
 type Journal struct {
 	Version   int        `json:"version"`
 	Phase     string     `json:"phase,omitempty"`
+	Attempt   string     `json:"attempt,omitempty"`
 	Resources []Resource `json:"resources,omitempty"`
 	Keep      []Resource `json:"keep,omitempty"`
 }
@@ -135,6 +136,10 @@ func (t *Tx) Forget(resource Resource) error {
 		return r == resource
 	})
 	return saveJournal(t.folder, t.journal)
+}
+
+func (t *Tx) Attempt() string {
+	return t.journal.Attempt
 }
 
 func (t *Tx) Resources() []Resource {

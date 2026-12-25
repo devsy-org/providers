@@ -56,11 +56,13 @@ type Instance struct {
 	ID      string
 	State   State
 	Created time.Time
+	Attempt string
 }
 
 type Resource struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
+	Kind    string `json:"kind"`
+	ID      string `json:"id"`
+	Attempt string `json:"-"`
 }
 
 type Owned struct {
