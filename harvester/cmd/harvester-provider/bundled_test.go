@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -124,19 +125,61 @@ func TestGuestProbeDiagnosticScope(t *testing.T) {
 }
 
 func TestBundledProbeWaitsForCloudInitAndComponents(t *testing.T) {
-	lifecycleFixture(t)
-	path := filepath.Join(t.TempDir(), "ssh-calls.json")
-	t.Setenv("HARVESTER_TEST_SSH_CALLS", path)
-	if err := probeGuest(context.Background(), config{SSHPort: "22", SSHUser: "ubuntu", CloudInitProfile: "ubuntu-24.04-docker-v1"}, "192.0.2.10"); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		profile string
+		checks  []string
+	}{
+		{profileUbuntuDocker, []string{
+			"cloud-init status --wait", "docker info", "docker compose version", "docker buildx version",
+			"systemctl is-active --quiet qemu-guest-agent",
+		}},
+		{profileRockyCompose, []string{
+			"cloud-init status --wait", podmanPath + " info",
+			"sudo -n /usr/bin/podman --remote --url " + composeSocket + " info",
+			podmanPath + " compose", podmanPath + " compose version --short",
+			"systemctl is-active --quiet qemu-guest-agent",
+		}},
+	} {
+		t.Run(tc.profile, func(t *testing.T) {
+			lifecycleFixture(t)
+			path := filepath.Join(t.TempDir(), "ssh-calls.json")
+			t.Setenv("HARVESTER_TEST_SSH_CALLS", path)
+			c := config{SSHPort: "22", SSHUser: "ubuntu", CloudInitProfile: tc.profile}
+			if tc.profile == profileRockyCompose {
+				c.ContainerRuntime = runtimePodman
+			}
+			if err := probeGuest(context.Background(), c, "192.0.2.10"); err != nil {
+				t.Fatal(err)
+			}
+			calls, err := os.ReadFile(filepath.Clean(path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, check := range tc.checks {
+				if !strings.Contains(string(calls), check) {
+					t.Fatalf("missing readiness check %q: %s", check, calls)
+				}
+			}
+		})
 	}
-	calls, err := os.ReadFile(path)
+	data, err := renderBundledProfile(config{
+		CloudInitProfile: profileRockyCompose, SSHUser: "developer",
+		VMName: "rocky-compose", SSHPublicKey: syntheticPublicKey(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, check := range []string{"cloud-init status --wait", "docker info", "docker compose version", "docker buildx version", "systemctl is-active --quiet qemu-guest-agent"} {
-		if !strings.Contains(string(calls), check) {
-			t.Fatalf("missing readiness check: %s", check)
+	for _, check := range []string{
+		"v5.8.1",
+		"cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359",
+		"e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce",
+		"podman.socket",
+		"if [ \"${1-}\" = compose ]",
+		"exec sudo -n env DOCKER_HOST=unix:///run/podman/podman.sock /usr/local/bin/docker-compose \"$@\"",
+		"exec sudo -n /usr/bin/podman \"$@\"",
+	} {
+		if !strings.Contains(data, check) {
+			t.Fatalf("Rocky Compose profile missing %q", check)
 		}
 	}
 }
@@ -152,46 +195,50 @@ func TestBundledBootstrapHasHardDeadline(t *testing.T) {
 }
 
 func TestBundledManifestFitsKubeVirtInlineLimit(t *testing.T) {
-	c := load()
-	c.CloudInitProfile = "ubuntu-24.04-docker-v1"
-	c.SSHUser = "developer"
-	c.VMName = "proof"
-	c.SSHPublicKey = syntheticPublicKey()
-	data, err := resolveUserData(c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.UserData = data
-	vm, err := buildVMManifest(c, imageInfo{Format: "qcow2"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if vm.Metadata.Annotations["devsy.sh/cloud-init-profile"] != c.CloudInitProfile {
-		t.Fatal("bundled VM must retain its creation profile for reattachment")
-	}
-	cloud := vm.Spec.Template.Spec.Volumes[len(vm.Spec.Template.Spec.Volumes)-1].CloudInitNoCloud
-	if cloud["userData"] != "" {
-		t.Fatal("uncompressed profile exceeds KubeVirt inline limit")
-	}
-	compressed, err := base64.StdEncoding.DecodeString(cloud["userDataBase64"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(compressed) > 2048 {
-		t.Fatal("compressed profile exceeds KubeVirt inline limit")
-	}
-	reader, err := gzip.NewReader(bytes.NewReader(compressed))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := reader.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
-	decoded, err := io.ReadAll(reader)
-	if err != nil || string(decoded) != data {
-		t.Fatal("compressed profile did not round-trip")
+	for _, profile := range []string{profileUbuntuDocker, profileRockyCompose} {
+		t.Run(profile, func(t *testing.T) {
+			c := load()
+			c.CloudInitProfile = profile
+			c.SSHUser = "developer"
+			c.VMName = "proof"
+			c.SSHPublicKey = syntheticPublicKey()
+			data, err := resolveUserData(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.UserData = data
+			vm, err := buildVMManifest(c, imageInfo{Format: formatQcow2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if vm.Metadata.Annotations["devsy.sh/cloud-init-profile"] != c.CloudInitProfile {
+				t.Fatal("bundled VM must retain its creation profile for reattachment")
+			}
+			cloud := vm.Spec.Template.Spec.Volumes[len(vm.Spec.Template.Spec.Volumes)-1].CloudInitNoCloud
+			if cloud["userData"] != "" {
+				t.Fatal("uncompressed profile exceeds KubeVirt inline limit")
+			}
+			compressed, err := base64.StdEncoding.DecodeString(cloud["userDataBase64"])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(compressed) > 2048 {
+				t.Fatal("compressed profile exceeds KubeVirt inline limit")
+			}
+			reader, err := gzip.NewReader(bytes.NewReader(compressed))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() {
+				if err := reader.Close(); err != nil {
+					t.Error(err)
+				}
+			}()
+			decoded, err := io.ReadAll(reader)
+			if err != nil || string(decoded) != data {
+				t.Fatal("compressed profile did not round-trip")
+			}
+		})
 	}
 }
 
@@ -339,6 +386,36 @@ func TestBundledKeysAcceptGeneratedRSAAndECDSA(t *testing.T) {
 		key := string(parts[0]) + " " + base64.StdEncoding.EncodeToString(wire)
 		if !validPublicKey(key) {
 			t.Fatalf("valid generated key rejected: %s", parts[0])
+		}
+	}
+}
+
+func TestManifestSelectsTheRuntimePathForEveryProfile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the manifest command runs in a POSIX shell")
+	}
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "provider.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern := `(?m)^    command: '(if \[ "\$\{HARVESTER_CONTAINER_RUNTIME\}".*)'$`
+	match := regexp.MustCompile(pattern).FindSubmatch(manifest)
+	if match == nil {
+		t.Fatal("provider.yaml has no runtime path command")
+	}
+	for profile, want := range map[string]string{
+		"":                  runtimeDocker,
+		profileUbuntuDocker: runtimeDocker,
+		profileRockyPodman:  podmanPath,
+		profileRockyCompose: podmanPath,
+	} {
+		command := exec.CommandContext(context.Background(), "sh")
+		command.Stdin = bytes.NewReader(match[1])
+		command.Env = append(os.Environ(),
+			"HARVESTER_CONTAINER_RUNTIME=", "HARVESTER_CLOUD_INIT_PROFILE="+profile)
+		got, err := command.Output()
+		if err != nil || string(got) != want {
+			t.Errorf("profile %q runtime path = %q, %v, want %q", profile, got, err, want)
 		}
 	}
 }
