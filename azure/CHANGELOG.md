@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1](https://github.com/devsy-org/providers/compare/azure-v1.1.0...azure-v1.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **azure:** clean up after failed Azure machine operations (not tried on a real cloud account) ([#45](https://github.com/devsy-org/providers/issues/45)) ([80da3f7](https://github.com/devsy-org/providers/commit/80da3f7ffddee75d5ea9bd74611c75f758faaa7e))
+* to go back to the previous version run `devsy provider set-source azure devsy-org/devsy-provider-azure@v1.1.0` (use your provider's name) ([80da3f7](https://github.com/devsy-org/providers/commit/80da3f7ffddee75d5ea9bd74611c75f758faaa7e))
+
 ## [1.1.0](https://github.com/devsy-org/providers/compare/azure-v1.0.8...azure-v1.1.0) (2026-12-24)
 
 
