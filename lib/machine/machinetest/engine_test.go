@@ -163,3 +163,26 @@ func TestFailedCreateKeepsWhatItDidNotMake(t *testing.T) {
 		t.Fatalf("delete left %v", left)
 	}
 }
+
+func TestASecondCommandWaitsForTheCreateInProgress(t *testing.T) {
+	cloud := machinetest.NewCloud()
+	folder := t.TempDir()
+	cloud.OnStep(machinetest.StepRunInstance, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		for _, run := range []func(context.Context) error{
+			fastEngine(cloud, folder).Create,
+			fastEngine(cloud, folder).Delete,
+		} {
+			if err := run(ctx); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("overlapping command returned %v, want to wait", err)
+			}
+		}
+	})
+	if err := fastEngine(cloud, folder).Create(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := fastEngine(cloud, folder).Delete(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}

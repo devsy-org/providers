@@ -4,8 +4,9 @@ The lifecycle engine shared by machine providers. A provider implements `Driver`
 
 ## Rules
 
+- `create` and `delete` on one machine folder run one at a time; the second waits, using `MACHINE_FOLDER/engine.lock`.
 - `create` looks first. A machine this machine folder created is reused and started if needed. A machine with the same name that it did not create is refused, never adopted or replaced. A new one is recorded step by step in `MACHINE_FOLDER/engine-state.json`; on failure, timeout or a signal, everything recorded is removed again.
-- `delete` removes what `Find` returns for the machine, every recorded resource, and anything `Strays` reports. Nothing found is success. With more than one instance, or more than one loose resource of a kind, and no record saying they are all this machine's, it deletes nothing and names them.
+- `delete` removes what `Find` returns for the machine, every recorded resource, and anything `Strays` reports. Nothing found is success. With more than one instance, or more than one loose resource of a kind, and no record saying they are all this machine's, it leaves them alone and names them.
 - `stop` and `start` succeed when the machine is already in that state and fail when there is no machine.
 - `status` is the newest instance that is not being deleted. A failed lookup is an error, never `NotFound`.
 - The engine deletes only what `Find` returned for this machine or what its own state file recorded.

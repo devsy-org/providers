@@ -43,6 +43,11 @@ func (e *Engine) Status(ctx context.Context) (Status, error) {
 
 func (e *Engine) Create(ctx context.Context) error {
 	timeouts := e.Timeouts.withDefaults()
+	unlock, err := e.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	journal, err := LoadJournal(e.Folder)
 	if err != nil {
 		return err
@@ -73,6 +78,11 @@ func (e *Engine) Create(ctx context.Context) error {
 }
 
 func (e *Engine) Delete(ctx context.Context) error {
+	unlock, err := e.lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	journal, journalErr := LoadJournal(e.Folder)
 	if journalErr != nil {
 		e.logf("ignoring unreadable machine state: %v", journalErr)
@@ -195,18 +205,27 @@ func (e *Engine) createNew(ctx context.Context, timeout time.Duration) error {
 	createCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	err = e.Driver.Create(createCtx, tx)
-	if err == nil && !e.NoWait {
-		err = e.waitFor(createCtx, "machine "+e.MachineID+" to run", timeout, firstRunning)
+	if err == nil {
+		err = e.finishCreate(createCtx, tx.journal, timeout)
 	}
 	if err == nil {
-		tx.journal.Phase = PhaseReady
-		tx.journal.Keep = nil
-		return saveJournal(e.Folder, tx.journal)
+		return nil
 	}
 	if ctx.Err() == nil && errors.Is(createCtx.Err(), context.DeadlineExceeded) {
 		err = fmt.Errorf("timed out after %s: %w", timeout, err)
 	}
 	return e.rollback(ctx, tx, fmt.Errorf("create machine %s: %w", e.MachineID, err))
+}
+
+func (e *Engine) finishCreate(ctx context.Context, journal Journal, timeout time.Duration) error {
+	if !e.NoWait {
+		what := "machine " + e.MachineID + " to run"
+		if err := e.waitFor(ctx, what, timeout, firstRunning); err != nil {
+			return err
+		}
+	}
+	journal.Phase, journal.Keep = PhaseReady, nil
+	return saveJournal(e.Folder, journal)
 }
 
 func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {
@@ -244,9 +263,7 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 		errs = append(errs, strayErr)
 	}
 	if len(errs) == 0 {
-		var resourceErrs []error
-		kept, resourceErrs = e.deleteResources(ctx, kept)
-		errs = append(errs, resourceErrs...)
+		kept, errs = e.deleteUnambiguous(ctx, kept, journal)
 	}
 
 	if len(errs) == 0 && !e.NoWait {
@@ -263,58 +280,6 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 		return removeJournal(e.Folder)
 	}
 	return errors.Join(append(errs, e.keepJournal(journal, kept))...)
-}
-
-func (e *Engine) refuseAmbiguous(ctx context.Context, found []Instance, journal Journal) error {
-	if err := ambiguousInstances(found, journal); err != nil {
-		return err
-	}
-	strays, err := e.withStrays(ctx, nil)
-	if err != nil {
-		return err
-	}
-	return ambiguousResources(strays, journal)
-}
-
-func ambiguousInstances(found []Instance, journal Journal) error {
-	recorded := journal.instanceIDs()
-	var ids []string
-	unknown := false
-	for _, inst := range live(found) {
-		ids = append(ids, inst.ID)
-		unknown = unknown || !slices.Contains(recorded, inst.ID)
-	}
-	if unknown && len(ids) > 1 {
-		return ambiguous("instances", ids)
-	}
-	return nil
-}
-
-func ambiguousResources(strays []Resource, journal Journal) error {
-	loose := map[string][]string{}
-	unrecorded := map[string]bool{}
-	for _, stray := range strays {
-		if slices.Contains(journal.Keep, stray) {
-			continue
-		}
-		loose[stray.Kind] = append(loose[stray.Kind], stray.ID)
-		unrecorded[stray.Kind] = unrecorded[stray.Kind] ||
-			!slices.Contains(journal.Resources, stray)
-	}
-	for kind, ids := range loose {
-		if unrecorded[kind] && len(ids) > 1 {
-			return ambiguous(kind+"s", ids)
-		}
-	}
-	return nil
-}
-
-func ambiguous(what string, ids []string) error {
-	return fmt.Errorf(
-		"found %d %s with this machine's name (%s): %w; nothing was deleted, "+
-			"remove the extra ones in the cloud console and run delete again",
-		len(ids), what, strings.Join(ids, ", "), ErrAmbiguous,
-	)
 }
 
 func (e *Engine) withStrays(ctx context.Context, resources []Resource) ([]Resource, error) {
@@ -397,8 +362,17 @@ func (e *Engine) deleteResource(ctx context.Context, res Resource) error {
 
 func (e *Engine) ensureRunning(ctx context.Context, timeout time.Duration) error {
 	requested := map[string]bool{}
-	return e.waitFor(ctx, "machine "+e.MachineID+" to run", timeout,
-		func(instances []Instance) (bool, error) {
+	spec := WaitSpec{
+		What:    "machine " + e.MachineID + " to run",
+		Timeout: timeout,
+		Backoff: e.Backoff,
+	}
+	return Wait(ctx, spec,
+		func(ctx context.Context) (bool, error) {
+			instances, err := e.live(ctx)
+			if err != nil {
+				return false, err
+			}
 			if len(instances) == 0 {
 				return false, fmt.Errorf(
 					"machine %s disappeared while starting: %w",
@@ -414,7 +388,7 @@ func (e *Engine) ensureRunning(ctx context.Context, timeout time.Duration) error
 				return false, nil
 			}
 			e.logf("starting %s of machine %s", inst.ID, e.MachineID)
-			err := e.retry(
+			err = e.retry(
 				ctx,
 				func(ctx context.Context) error { return e.Driver.Start(ctx, inst) },
 			)
