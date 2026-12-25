@@ -64,7 +64,7 @@ func (p *DockerlessProvider) Find(
 		status = "running"
 	}
 
-	containerDetails.State.Status = status
+	containerDetails.State.Status = config.ContainerStatus(status)
 
 	return &containerDetails, nil
 }

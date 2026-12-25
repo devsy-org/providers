@@ -114,7 +114,7 @@ func (p *EcsProvider) FindTask(
 		ID:      *task.TaskArn,
 		Created: task.CreatedAt.String(),
 		State: config.ContainerDetailsState{
-			Status:    taskStatus(task),
+			Status:    config.ContainerStatus(taskStatus(task)),
 			StartedAt: taskStartedAt(task),
 		},
 		Config: config.ContainerDetailsConfig{

@@ -98,7 +98,7 @@ func executeCommand(ctx context.Context, ec execCommand) error {
 	containerChan := make(chan error, 1)
 	go func() {
 		// start ssh client as root / default user
-		sshClient, err := ssh.StdioClientWithUser(stdoutReader, stdinWriter, ec.user, false)
+		sshClient, err := ssh.StdioClientWithUser(stdoutReader, stdinWriter, ec.user)
 		if err != nil {
 			containerChan <- errors.Wrap(err, "create ssh client")
 			return
