@@ -8,6 +8,7 @@ tag="v${version#v}"
 cd "$root/$provider"
 GORELEASER_CURRENT_TAG="$tag" goreleaser release --clean --skip=publish,announce,validate
 go run ./hack/provider/main.go "$tag" >dist/provider.yaml
+"$root/scripts/check-requires.sh" "$provider" "$tag" dist/provider.yaml
 mapfile -t assets < <(jq -r '.[] | select(.type == "Uploadable Binary" or .type == "Binary" and .extra.ID == "default") | .path' dist/artifacts.json | sort -u)
 test "${#assets[@]}" -gt 0
 (cd dist && test -s provider.yaml && test -s checksums.txt)

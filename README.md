@@ -26,6 +26,12 @@ Install a provider the same way as before, for example `devsy provider add aws`.
 
 [providers.json](./providers.json) lists each provider and the repository whose releases hold its `provider.yaml`. Devsy reads it to find providers. Add an entry when you add a provider.
 
+Keep `schemaVersion` at 1 and only add fields: older Devsy versions ignore fields they do not know, and fall back to their built-in list when the number changes. An entry can also carry:
+
+- `requires`: which Devsy versions a provider needs, from which provider version on, for example `[{ "from": "1.6.0", "devsy": ">=1.34.0" }]`. It must say the same as `requires.devsy` in the provider's `provider.yaml`. A release stops before publishing when the two differ, and prints the entry to add. To lift a requirement, add an entry with `">=0.0.0"`.
+- `status`: `deprecated` or `retired`, with an optional `message`. A retired provider is no longer offered for new installs. Keep its `source`, because installed copies still use it.
+- `replacedBy`: the name of another provider in the list to move to.
+
 ## Releases
 
 Merging a `feat:` or `fix:` commit that touches a provider opens a release pull request for that provider. The release workflow merges it once `CI Success` passes, waiting up to an hour. If it fails or times out, re-run the failed CI jobs on the pull request, then re-run the `merge` job. When it merges, the binaries and `provider.yaml` are published to the provider's `devsy-provider-<name>` repository, which is where Devsy looks for installs and updates.
