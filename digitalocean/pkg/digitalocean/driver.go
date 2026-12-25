@@ -1,0 +1,183 @@
+package digitalocean
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/devsy-org/providers/lib/machine"
+	"github.com/digitalocean/godo"
+)
+
+const (
+	volumePrefix  = "volume:"
+	dropletPrefix = "droplet:"
+	statusActive  = "active"
+)
+
+type API interface {
+	Droplets(ctx context.Context, name string) ([]godo.Droplet, error)
+	CreateDroplet(ctx context.Context, req *godo.DropletCreateRequest) error
+	DeleteDroplet(ctx context.Context, id int) error
+	Volumes(ctx context.Context, name string) ([]godo.Volume, error)
+	CreateVolume(ctx context.Context, req *godo.VolumeCreateRequest) (*godo.Volume, error)
+	DetachVolume(ctx context.Context, volumeID string, dropletID int) error
+	DeleteVolume(ctx context.Context, id string) error
+}
+
+type Driver struct {
+	API        API
+	Request    func() (*godo.DropletCreateRequest, error)
+	Name       string
+	Region     string
+	DiskSizeGB int64
+	Backoff    machine.Backoff
+}
+
+var _ machine.Driver = (*Driver)(nil)
+
+func (d *Driver) Find(ctx context.Context) ([]machine.Instance, error) {
+	volumes, err := d.API.Volumes(ctx, d.Name)
+	if err != nil {
+		return nil, fmt.Errorf("list volumes: %w", err)
+	}
+	droplets, err := d.API.Droplets(ctx, d.Name)
+	if err != nil {
+		return nil, fmt.Errorf("list droplets: %w", err)
+	}
+	if len(volumes) == 0 && len(droplets) == 0 {
+		return nil, nil
+	}
+	instance := machine.Instance{State: machine.StateStopped}
+	if len(volumes) > 0 {
+		instance.ID = volumePrefix + volumes[0].ID
+		instance.Created = volumes[0].CreatedAt
+	} else {
+		instance.ID = dropletPrefix + strconv.Itoa(droplets[0].ID)
+	}
+	for _, droplet := range droplets {
+		if droplet.Status != statusActive {
+			instance.State = machine.StateStarting
+			break
+		}
+		instance.State = machine.StateRunning
+	}
+	return []machine.Instance{instance}, nil
+}
+
+func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
+	volume, err := d.API.CreateVolume(ctx, &godo.VolumeCreateRequest{
+		Region:          d.Region,
+		Name:            d.Name,
+		SizeGigaBytes:   d.DiskSizeGB,
+		FilesystemType:  "ext4",
+		FilesystemLabel: "Devsy Data",
+		Tags:            []string{"devsy"},
+	})
+	if err != nil {
+		return fmt.Errorf("create volume: %w", err)
+	}
+	if err := tx.Record(
+		machine.Resource{Kind: machine.KindInstance, ID: volumePrefix + volume.ID},
+	); err != nil {
+		return err
+	}
+	return d.createDroplet(ctx, volume.ID)
+}
+
+func (d *Driver) Start(ctx context.Context, instance machine.Instance) error {
+	volumeID, ok := strings.CutPrefix(instance.ID, volumePrefix)
+	if !ok {
+		return fmt.Errorf("machine %s has no volume to start from", d.Name)
+	}
+	return d.createDroplet(ctx, volumeID)
+}
+
+func (d *Driver) Stop(ctx context.Context, _ machine.Instance) error {
+	return d.deleteDroplets(ctx)
+}
+
+func (d *Driver) Delete(ctx context.Context, _ machine.Instance) error {
+	volumes, err := d.API.Volumes(ctx, d.Name)
+	if err != nil {
+		return fmt.Errorf("list volumes: %w", err)
+	}
+	var errs []error
+	for i := range volumes {
+		errs = append(errs, d.deleteVolume(ctx, &volumes[i]))
+	}
+	errs = append(errs, d.deleteDroplets(ctx))
+	return errors.Join(errs...)
+}
+
+func (d *Driver) createDroplet(ctx context.Context, volumeID string) error {
+	req, err := d.Request()
+	if err != nil {
+		return err
+	}
+	req.Volumes = append(req.Volumes, godo.DropletCreateVolume{ID: volumeID})
+	if err := d.API.CreateDroplet(ctx, req); err != nil {
+		return fmt.Errorf("create droplet: %w", err)
+	}
+	return nil
+}
+
+func (d *Driver) deleteDroplets(ctx context.Context) error {
+	droplets, err := d.API.Droplets(ctx, d.Name)
+	if err != nil {
+		return fmt.Errorf("list droplets: %w", err)
+	}
+	var errs []error
+	for _, droplet := range droplets {
+		if err := d.API.DeleteDroplet(ctx, droplet.ID); err != nil && !IsNotFound(err) {
+			errs = append(errs, fmt.Errorf("delete droplet %d: %w", droplet.ID, err))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (d *Driver) deleteVolume(ctx context.Context, volume *godo.Volume) error {
+	for _, dropletID := range volume.DropletIDs {
+		if err := d.API.DetachVolume(ctx, volume.ID, dropletID); err != nil && !IsNotFound(err) {
+			return fmt.Errorf("detach volume: %w", err)
+		}
+	}
+	spec := machine.WaitSpec{
+		What:    "volume " + volume.ID + " to detach",
+		Timeout: 3 * time.Minute,
+		Backoff: d.Backoff,
+	}
+	err := machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
+		volumes, err := d.API.Volumes(ctx, d.Name)
+		if err != nil {
+			return false, err
+		}
+		for i := range volumes {
+			if volumes[i].ID == volume.ID && len(volumes[i].DropletIDs) > 0 {
+				return false, nil
+			}
+		}
+		return true, nil
+	})
+	if err != nil {
+		return err
+	}
+	if err := d.API.DeleteVolume(ctx, volume.ID); err != nil && !IsNotFound(err) {
+		return fmt.Errorf("delete volume: %w", err)
+	}
+	return nil
+}
+
+type notFounder interface{ NotFound() bool }
+
+func IsNotFound(err error) bool {
+	if response, ok := errors.AsType[*godo.ErrorResponse](err); ok {
+		return response.Response != nil && response.Response.StatusCode == http.StatusNotFound
+	}
+	var nf notFounder
+	return errors.As(err, &nf) && nf.NotFound()
+}

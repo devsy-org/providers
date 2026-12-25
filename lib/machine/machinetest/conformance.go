@@ -26,12 +26,13 @@ type Faults struct {
 }
 
 type Harness struct {
-	Engine    func(t *testing.T, machineID, folder string) *machine.Engine
-	Billable  func(t *testing.T) []string
-	Legacy    func(t *testing.T, machineID string)
-	Duplicate func(t *testing.T, machineID string)
-	Faults    *Faults
-	Timeout   time.Duration
+	Engine        func(t *testing.T, machineID, folder string) *machine.Engine
+	Billable      func(t *testing.T) []string
+	Legacy        func(t *testing.T, machineID string)
+	Duplicate     func(t *testing.T, machineID string)
+	Faults        *Faults
+	StartReplaces bool
+	Timeout       time.Duration
 }
 
 var machineSeq atomic.Int64
@@ -192,7 +193,11 @@ func createTwice(r *run) {
 	r.must("stop", r.engine().Stop(r.ctx()))
 	r.must("create on a stopped machine", r.engine().Create(r.ctx()))
 	r.status(machine.StatusRunning)
-	if third := r.added(); !slices.Equal(first, third) {
+	third := r.added()
+	if r.h.StartReplaces && len(first) == len(third) {
+		third = first
+	}
+	if !slices.Equal(first, third) {
 		r.t.Fatalf(
 			"create on a stopped machine changed what exists: before %v, after %v",
 			first,
