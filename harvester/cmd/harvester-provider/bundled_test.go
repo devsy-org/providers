@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -385,6 +386,35 @@ func TestBundledKeysAcceptGeneratedRSAAndECDSA(t *testing.T) {
 		key := string(parts[0]) + " " + base64.StdEncoding.EncodeToString(wire)
 		if !validPublicKey(key) {
 			t.Fatalf("valid generated key rejected: %s", parts[0])
+		}
+	}
+}
+
+func TestManifestSelectsTheRuntimePathForEveryProfile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the manifest command runs in a POSIX shell")
+	}
+	manifest, err := os.ReadFile(filepath.Join("..", "..", "provider.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern := `(?m)^    command: '(if \[ "\$\{HARVESTER_CONTAINER_RUNTIME\}".*)'$`
+	match := regexp.MustCompile(pattern).FindSubmatch(manifest)
+	if match == nil {
+		t.Fatal("provider.yaml has no runtime path command")
+	}
+	for profile, want := range map[string]string{
+		"":                  runtimeDocker,
+		profileUbuntuDocker: runtimeDocker,
+		profileRockyPodman:  podmanPath,
+		profileRockyCompose: podmanPath,
+	} {
+		command := exec.CommandContext(context.Background(), "sh")
+		command.Stdin = bytes.NewReader(match[1])
+		command.Env = append(os.Environ(), "HARVESTER_CONTAINER_RUNTIME=", "HARVESTER_CLOUD_INIT_PROFILE="+profile)
+		got, err := command.Output()
+		if err != nil || string(got) != want {
+			t.Errorf("profile %q runtime path = %q, %v, want %q", profile, got, err, want)
 		}
 	}
 }

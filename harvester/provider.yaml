@@ -85,7 +85,7 @@ options:
     description: Container runtime command in the VM, managed by the provider.
     hidden: true
     cache: 0s
-    command: 'if [ "${HARVESTER_CONTAINER_RUNTIME}" = podman ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-9-podman-v1 ]; then printf /usr/local/bin/devsy-podman; else printf docker; fi'
+    command: 'if [ "${HARVESTER_CONTAINER_RUNTIME}" = podman ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-9-podman-v1 ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-10-podman-compose-v1 ]; then printf /usr/local/bin/devsy-podman; else printf docker; fi'
   HARVESTER_CLOUD_INIT_TEMPLATE:
     description: Harvester cloud-init ConfigMap reference (NAMESPACE/NAME or NAME in the VM namespace). Reads data.cloudInit using this provider kubeconfig/context.
   HARVESTER_USER_DATA_FILE:
