@@ -1,171 +1,27 @@
 package main
 
 import (
-	"bufio"
-	"fmt"
 	"maps"
-	"net/url"
-	"os"
-	"path/filepath"
-	"strings"
 
-	"github.com/goccy/go-yaml"
+	"github.com/devsy-org/providers/lib/spec"
 )
 
 const (
 	providerName = "aws"
-	githubOwner  = "devsy-org"
-	githubRepo   = "devsy-provider-aws"
 
 	instanceTypeOptionName = "AWS_INSTANCE_TYPE"
 
 	valueTrue   = "true"
 	valueFalse  = "false"
 	typeBoolean = "boolean"
-
-	platformLinuxAMD64 = "linux/amd64"
-	platformLinuxARM64 = "linux/arm64"
 )
 
-type Provider struct {
-	Name         string            `yaml:"name"`
-	Version      string            `yaml:"version"`
-	Description  string            `yaml:"description"`
-	Icon         string            `yaml:"icon"`
-	IconDark     string            `yaml:"iconDark"`
-	OptionGroups []OptionGroup     `yaml:"optionGroups"`
-	Options      Options           `yaml:"options"`
-	Agent        Agent             `yaml:"agent"`
-	Binaries     Binaries          `yaml:"binaries"`
-	Exec         map[string]string `yaml:"exec"`
-
-	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
-}
-
-type MachineProfile struct {
-	Description string            `yaml:"description"`
-	Options     map[string]string `yaml:"options"`
-}
-
-type OptionGroup struct {
-	Name           string   `yaml:"name"`
-	DefaultVisible bool     `yaml:"defaultVisible"`
-	Options        []string `yaml:"options"`
-}
-
-type Options map[string]Option
-
-type Option struct {
-	Description string   `yaml:"description,omitempty"`
-	Required    bool     `yaml:"required,omitempty"`
-	Default     string   `yaml:"default,omitempty"`
-	Type        string   `yaml:"type,omitempty"`
-	Suggestions []string `yaml:"suggestions,omitempty"`
-	Command     string   `yaml:"command,omitempty"`
-	Password    bool     `yaml:"password,omitempty"`
-}
-
-type Agent struct {
-	Path                    string           `yaml:"path"`
-	Driver                  string           `yaml:"driver,omitempty"`
-	Kubernetes              *KubernetesAgent `yaml:"kubernetes,omitempty"`
-	InactivityTimeout       string           `yaml:"inactivityTimeout"`
-	InjectGitCredentials    string           `yaml:"injectGitCredentials"`
-	InjectDockerCredentials string           `yaml:"injectDockerCredentials"`
-	Binaries                map[string]any   `yaml:"binaries"`
-	Exec                    map[string]any   `yaml:"exec"`
-}
-
-// KubernetesAgent holds the kubernetes driver configuration. Field values may
-// reference provider options (e.g. ${AWS_KUBERNETES_NAMESPACE}); they are
-// resolved by devsy at deploy time.
-type KubernetesAgent struct {
-	KubernetesConfig    string `yaml:"kubernetesConfig,omitempty"`
-	KubernetesNamespace string `yaml:"kubernetesNamespace,omitempty"`
-	CreateNamespace     string `yaml:"createNamespace,omitempty"`
-}
-
-type Binaries struct {
-	AWSProvider []Binary `yaml:"AWS_PROVIDER"`
-}
-
-type Binary struct {
-	OS       string `yaml:"os"`
-	Arch     string `yaml:"arch"`
-	Path     string `yaml:"path"`
-	Checksum string `yaml:"checksum"`
-}
-
-type buildConfig struct {
-	version     string
-	projectRoot string
-	isRelease   bool
-	checksums   map[string]string
-}
-
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
+	spec.Main(providerName, define)
 }
 
-func run() error {
-	if len(os.Args) != 2 {
-		return fmt.Errorf("expected version as argument")
-	}
-
-	cfg, err := newBuildConfig(os.Args[1])
-	if err != nil {
-		return err
-	}
-
-	provider := buildProvider(cfg)
-
-	output, err := yaml.Marshal(provider)
-	if err != nil {
-		return fmt.Errorf("marshal yaml: %w", err)
-	}
-
-	if _, err := os.Stdout.Write(output); err != nil {
-		return fmt.Errorf("write provider yaml: %w", err)
-	}
-	return nil
-}
-
-func newBuildConfig(version string) (*buildConfig, error) {
-	checksums, err := parseChecksums("./dist/checksums.txt")
-	if err != nil {
-		return nil, fmt.Errorf("parse checksums: %w", err)
-	}
-
-	projectRoot := os.Getenv("PROJECT_ROOT")
-	if projectRoot == "" {
-		owner := getEnvOrDefault("GITHUB_OWNER", githubOwner)
-		projectRoot = fmt.Sprintf(
-			"https://github.com/%s/%s/releases/download/%s",
-			owner,
-			githubRepo,
-			version,
-		)
-	}
-
-	// Only treat as release if it's a GitHub release URL
-	isRelease := strings.Contains(projectRoot, "github.com") &&
-		strings.Contains(projectRoot, "/releases/")
-
-	return &buildConfig{
-		version:     version,
-		projectRoot: projectRoot,
-		isRelease:   isRelease,
-		checksums:   checksums,
-	}, nil
-}
-
-func buildProvider(cfg *buildConfig) Provider {
-	return Provider{
-		Name:        providerName,
-		Version:     cfg.version,
+func define(r *spec.Release) spec.Provider {
+	return spec.Provider{
 		Description: "Devsy on AWS Cloud",
 		Icon: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
 			"aws.svg",
@@ -173,8 +29,8 @@ func buildProvider(cfg *buildConfig) Provider {
 			"aws.svg",
 		OptionGroups: buildOptionGroups(),
 		Options:      buildOptions(),
-		Agent:        buildAgent(cfg),
-		Binaries:     buildBinaries(cfg, allPlatforms()),
+		Agent:        buildAgent(r),
+		Binaries:     spec.Binaries{"AWS_PROVIDER": r.Binaries(spec.Desktop())},
 		Exec: map[string]string{
 			"init":    "${AWS_PROVIDER} init",
 			"command": "${AWS_PROVIDER} command",
@@ -188,22 +44,22 @@ func buildProvider(cfg *buildConfig) Provider {
 	}
 }
 
-func buildMachineProfiles() map[string]MachineProfile {
-	profile := func(description, instanceType string) MachineProfile {
-		return MachineProfile{
+func buildMachineProfiles() map[string]spec.MachineProfile {
+	profile := func(description, instanceType string) spec.MachineProfile {
+		return spec.MachineProfile{
 			Description: description,
 			Options:     map[string]string{instanceTypeOptionName: instanceType},
 		}
 	}
-	return map[string]MachineProfile{
+	return map[string]spec.MachineProfile{
 		"small":  profile("2 vCPUs, 8 GB memory", "t3.large"),
 		"medium": profile("4 vCPUs, 16 GB memory", "t3.xlarge"),
 		"large":  profile("8 vCPUs, 32 GB memory", "t3.2xlarge"),
 	}
 }
 
-func buildDeploymentOptionGroup() OptionGroup {
-	return OptionGroup{
+func buildDeploymentOptionGroup() spec.OptionGroup {
+	return spec.OptionGroup{
 		Name:           "Deployment options",
 		DefaultVisible: true,
 		Options: []string{
@@ -215,8 +71,8 @@ func buildDeploymentOptionGroup() OptionGroup {
 	}
 }
 
-func buildOptionGroups() []OptionGroup {
-	return []OptionGroup{
+func buildOptionGroups() []spec.OptionGroup {
+	return []spec.OptionGroup{
 		buildDeploymentOptionGroup(),
 		{
 			Name:           "AWS options",
@@ -273,9 +129,9 @@ func buildOptionGroups() []OptionGroup {
 	}
 }
 
-func buildOptions() Options {
-	all := Options{instanceTypeOptionName: instanceTypeOption()}
-	for _, group := range []Options{
+func buildOptions() spec.Options {
+	all := spec.Options{instanceTypeOptionName: instanceTypeOption()}
+	for _, group := range []spec.Options{
 		deploymentOptions(),
 		credentialOptions(),
 		instanceOptions(),
@@ -289,8 +145,8 @@ func buildOptions() Options {
 	return all
 }
 
-func deploymentOptions() Options {
-	return Options{
+func deploymentOptions() spec.Options {
+	return spec.Options{
 		"AWS_DEPLOYMENT_MODE": {
 			Description: "How the devcontainer runs on the instance. " +
 				"'docker' runs it as a Docker container (default). " +
@@ -316,8 +172,8 @@ func deploymentOptions() Options {
 	}
 }
 
-func credentialOptions() Options {
-	return Options{
+func credentialOptions() spec.Options {
+	return spec.Options{
 		"AWS_REGION": {
 			Description: "The aws cloud region to create the VM in. E.g. us-west-1",
 			Required:    true,
@@ -358,8 +214,8 @@ func credentialOptions() Options {
 	}
 }
 
-func instanceOptions() Options {
-	return Options{
+func instanceOptions() spec.Options {
+	return spec.Options{
 		"AWS_DISK_SIZE": {
 			Description: "The disk size to use.",
 			Default:     "40",
@@ -388,8 +244,8 @@ func instanceOptions() Options {
 	}
 }
 
-func networkingOptions() Options {
-	return Options{
+func networkingOptions() spec.Options {
+	return spec.Options{
 		"AWS_VPC_ID": {
 			Description: "The vpc id to use.",
 			Default:     "",
@@ -440,8 +296,8 @@ func networkingOptions() Options {
 	}
 }
 
-func connectivityOptions() Options {
-	return Options{
+func connectivityOptions() spec.Options {
+	return spec.Options{
 		"AWS_USE_SESSION_MANAGER": {
 			Description: "If defined, will try to connect to the ec2 instance via the AWS Session Manager",
 			Type:        typeBoolean,
@@ -466,8 +322,8 @@ func connectivityOptions() Options {
 	}
 }
 
-func agentOptions() Options {
-	return Options{
+func agentOptions() spec.Options {
+	return spec.Options{
 		"INACTIVITY_TIMEOUT": {
 			Description: "If defined, will automatically stop the VM after the inactivity period.",
 			Default:     "10m",
@@ -487,8 +343,8 @@ func agentOptions() Options {
 	}
 }
 
-func dataVolumeOptions() Options {
-	return Options{
+func dataVolumeOptions() spec.Options {
+	return spec.Options{
 		"AWS_DATA_VOLUME_SNAPSHOT_ID": {
 			Description: "EBS snapshot ID to restore as a secondary data volume. " +
 				"When set, the instance launches with a pre-populated volume, " +
@@ -528,20 +384,20 @@ func dataVolumeOptions() Options {
 	}
 }
 
-func instanceTypeOption() Option {
-	return Option{
+func instanceTypeOption() spec.Option {
+	return spec.Option{
 		Description: "The machine type to use.",
 		Default:     "c5.xlarge",
 		Suggestions: instanceTypeSuggestions,
 	}
 }
 
-func buildAgent(cfg *buildConfig) Agent {
+func buildAgent(r *spec.Release) spec.Agent {
 	//nolint:gosec // manifest template literals, not credentials
-	return Agent{
+	return spec.Agent{
 		Path:   "${AGENT_PATH}",
 		Driver: "${AWS_DEPLOYMENT_MODE}",
-		Kubernetes: &KubernetesAgent{
+		Kubernetes: &spec.Kubernetes{
 			// K3s writes its admin kubeconfig here; the agent reads it locally.
 			KubernetesConfig:    "/etc/rancher/k3s/k3s.yaml",
 			KubernetesNamespace: "${AWS_KUBERNETES_NAMESPACE}",
@@ -550,106 +406,11 @@ func buildAgent(cfg *buildConfig) Agent {
 		InactivityTimeout:       "${INACTIVITY_TIMEOUT}",
 		InjectGitCredentials:    "${INJECT_GIT_CREDENTIALS}",
 		InjectDockerCredentials: "${INJECT_DOCKER_CREDENTIALS}",
-		Binaries: map[string]any{
-			"AWS_PROVIDER": buildBinaries(cfg, linuxPlatforms()).AWSProvider,
-		},
-		Exec: map[string]any{
+		Binaries:                spec.Binaries{"AWS_PROVIDER": r.Binaries(spec.Linux())},
+		Exec: map[string]string{
 			"shutdown": "${AWS_PROVIDER} stop || shutdown",
 		},
 	}
-}
-
-func buildBinaries(cfg *buildConfig, platforms []string) Binaries {
-	return Binaries{AWSProvider: buildBinaryList(cfg, platforms)}
-}
-
-func buildBinaryList(cfg *buildConfig, platforms []string) []Binary {
-	result := make([]Binary, 0, len(platforms))
-	for _, platform := range platforms {
-		result = append(result, buildBinary(cfg, platform))
-	}
-	return result
-}
-
-func buildBinary(cfg *buildConfig, platform string) Binary {
-	os, arch, _ := strings.Cut(platform, "/")
-
-	path := cfg.projectRoot
-	if !cfg.isRelease {
-		if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-			base, _ := url.Parse(path)
-			joined, _ := url.JoinPath(base.String(), buildDir(platform))
-			path = joined
-		} else {
-			absPath, _ := filepath.Abs(path)
-			path = filepath.Join(absPath, buildDir(platform))
-		}
-	}
-
-	filename := fmt.Sprintf("devsy-provider-%s-%s-%s", providerName, os, arch)
-	if os == "windows" {
-		filename += ".exe"
-	}
-
-	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-		path, _ = url.JoinPath(path, filename)
-	} else {
-		path = filepath.Join(path, filename)
-	}
-
-	return Binary{
-		OS:       os,
-		Arch:     arch,
-		Path:     path,
-		Checksum: cfg.checksums[filename],
-	}
-}
-
-func buildDir(platform string) string {
-	dirs := map[string]string{
-		"linux/amd64":   "build_linux_amd64_v1",
-		"linux/arm64":   "build_linux_arm64_v8.0",
-		"darwin/amd64":  "build_darwin_amd64_v1",
-		"darwin/arm64":  "build_darwin_arm64_v8.0",
-		"windows/amd64": "build_windows_amd64_v1",
-	}
-	return dirs[platform]
-}
-
-func allPlatforms() []string {
-	return []string{
-		platformLinuxAMD64, platformLinuxARM64,
-		"darwin/amd64", "darwin/arm64", "windows/amd64",
-	}
-}
-
-func linuxPlatforms() []string {
-	return []string{platformLinuxAMD64, platformLinuxARM64}
-}
-
-func parseChecksums(path string) (map[string]string, error) {
-	file, err := os.Open(path) //nolint:gosec // build-time tool reading a fixed checksums path
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-
-	checksums := make(map[string]string)
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		if checksum, filename, ok := strings.Cut(scanner.Text(), " "); ok {
-			checksums[strings.TrimSpace(filename)] = checksum
-		}
-	}
-
-	return checksums, scanner.Err()
-}
-
-func getEnvOrDefault(key, defaultValue string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return defaultValue
 }
 
 // instanceTypeSuggestions lists EC2 instance types offered as GUI suggestions.

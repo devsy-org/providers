@@ -1,152 +1,23 @@
 package main
 
 import (
-	"bufio"
-	"fmt"
 	"maps"
-	"net/url"
-	"os"
-	"path/filepath"
-	"strings"
 
-	"github.com/goccy/go-yaml"
+	"github.com/devsy-org/providers/lib/spec"
 )
 
 const (
 	instanceSizeOptionName = "AZURE_INSTANCE_SIZE"
 
 	providerName = "azure"
-	githubOwner  = "devsy-org"
-	githubRepo   = "devsy-provider-azure"
 )
 
-type Provider struct {
-	Name         string            `yaml:"name"`
-	Version      string            `yaml:"version"`
-	Description  string            `yaml:"description"`
-	Icon         string            `yaml:"icon"`
-	IconDark     string            `yaml:"iconDark"`
-	OptionGroups []OptionGroup     `yaml:"optionGroups"`
-	Options      Options           `yaml:"options"`
-	Agent        Agent             `yaml:"agent"`
-	Binaries     Binaries          `yaml:"binaries"`
-	Exec         map[string]string `yaml:"exec"`
-
-	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
-}
-
-type MachineProfile struct {
-	Description string            `yaml:"description"`
-	Options     map[string]string `yaml:"options"`
-}
-
-type OptionGroup struct {
-	Name           string   `yaml:"name"`
-	DefaultVisible bool     `yaml:"defaultVisible"`
-	Options        []string `yaml:"options"`
-}
-
-type Options map[string]Option
-
-type Option struct {
-	Description string   `yaml:"description,omitempty"`
-	Required    bool     `yaml:"required,omitempty"`
-	Default     string   `yaml:"default,omitempty"`
-	Type        string   `yaml:"type,omitempty"`
-	Suggestions []string `yaml:"suggestions,omitempty"`
-	Command     string   `yaml:"command,omitempty"`
-	Password    bool     `yaml:"password,omitempty"`
-}
-
-type Agent struct {
-	Path                    string         `yaml:"path"`
-	InactivityTimeout       string         `yaml:"inactivityTimeout"`
-	InjectGitCredentials    string         `yaml:"injectGitCredentials"`
-	InjectDockerCredentials string         `yaml:"injectDockerCredentials"`
-	Binaries                map[string]any `yaml:"binaries"`
-	Exec                    map[string]any `yaml:"exec"`
-}
-
-type Binaries struct {
-	AzureProvider []Binary `yaml:"AZURE_PROVIDER"`
-}
-
-type Binary struct {
-	OS       string `yaml:"os"`
-	Arch     string `yaml:"arch"`
-	Path     string `yaml:"path"`
-	Checksum string `yaml:"checksum"`
-}
-
-type buildConfig struct {
-	version     string
-	projectRoot string
-	isRelease   bool
-	checksums   map[string]string
-}
-
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
+	spec.Main(providerName, define)
 }
 
-func run() error {
-	if len(os.Args) != 2 {
-		return fmt.Errorf("expected version as argument")
-	}
-
-	cfg, err := newBuildConfig(os.Args[1])
-	if err != nil {
-		return err
-	}
-
-	provider := buildProvider(cfg)
-
-	output, err := yaml.Marshal(provider)
-	if err != nil {
-		return fmt.Errorf("marshal yaml: %w", err)
-	}
-
-	if _, err := os.Stdout.Write(output); err != nil {
-		return fmt.Errorf("write yaml: %w", err)
-	}
-	return nil
-}
-
-func newBuildConfig(version string) (*buildConfig, error) {
-	checksums, err := parseChecksums("./dist/checksums.txt")
-	if err != nil {
-		return nil, fmt.Errorf("parse checksums: %w", err)
-	}
-
-	projectRoot := os.Getenv("PROJECT_ROOT")
-	if projectRoot == "" {
-		owner := getEnvOrDefault("GITHUB_OWNER", githubOwner)
-		projectRoot = fmt.Sprintf(
-			"https://github.com/%s/%s/releases/download/%s",
-			owner,
-			githubRepo,
-			version,
-		)
-	}
-
-	isRelease := strings.Contains(projectRoot, "github.com") &&
-		strings.Contains(projectRoot, "/releases/")
-
-	return &buildConfig{
-		version:     version,
-		projectRoot: projectRoot,
-		isRelease:   isRelease,
-		checksums:   checksums,
-	}, nil
-}
-
-func buildProvider(cfg *buildConfig) Provider {
-	return Provider{
-		Name:        providerName,
-		Version:     cfg.version,
+func define(r *spec.Release) spec.Provider {
+	return spec.Provider{
 		Description: "Devsy on Azure Cloud",
 		Icon: "https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/" +
 			"azure.svg",
@@ -154,8 +25,8 @@ func buildProvider(cfg *buildConfig) Provider {
 			"azure.svg",
 		OptionGroups: buildOptionGroups(),
 		Options:      buildOptions(),
-		Agent:        buildAgent(cfg),
-		Binaries:     buildBinaries(cfg, allPlatforms()),
+		Agent:        buildAgent(r),
+		Binaries:     spec.Binaries{"AZURE_PROVIDER": r.Binaries(spec.Desktop())},
 		Exec: map[string]string{
 			"init":    "${AZURE_PROVIDER} init",
 			"command": "${AZURE_PROVIDER} command",
@@ -169,22 +40,22 @@ func buildProvider(cfg *buildConfig) Provider {
 	}
 }
 
-func buildMachineProfiles() map[string]MachineProfile {
-	profile := func(description, size string) MachineProfile {
-		return MachineProfile{
+func buildMachineProfiles() map[string]spec.MachineProfile {
+	profile := func(description, size string) spec.MachineProfile {
+		return spec.MachineProfile{
 			Description: description,
 			Options:     map[string]string{instanceSizeOptionName: size},
 		}
 	}
-	return map[string]MachineProfile{
+	return map[string]spec.MachineProfile{
 		"small":  profile("2 vCPUs, 8 GB memory", "Standard_D2s_v5"),
 		"medium": profile("4 vCPUs, 16 GB memory", "Standard_D4s_v5"),
 		"large":  profile("8 vCPUs, 32 GB memory", "Standard_D8s_v5"),
 	}
 }
 
-func buildOptionGroups() []OptionGroup {
-	return []OptionGroup{
+func buildOptionGroups() []spec.OptionGroup {
+	return []spec.OptionGroup{
 		{
 			Name:           "Azure options",
 			DefaultVisible: true,
@@ -217,15 +88,15 @@ func buildOptionGroups() []OptionGroup {
 	}
 }
 
-func buildOptions() Options {
-	opts := Options{}
+func buildOptions() spec.Options {
+	opts := spec.Options{}
 	maps.Copy(opts, buildAzureOptions())
 	maps.Copy(opts, buildAgentOptions())
 	return opts
 }
 
-func buildAzureOptions() Options {
-	return Options{
+func buildAzureOptions() spec.Options {
+	return spec.Options{
 		"AZURE_SUBSCRIPTION_ID": {
 			Description: "The azure subscription id",
 			Required:    true,
@@ -273,8 +144,8 @@ func buildAzureOptions() Options {
 	}
 }
 
-func buildAgentOptions() Options {
-	return Options{
+func buildAgentOptions() spec.Options {
+	return spec.Options{
 		"INACTIVITY_TIMEOUT": {
 			Description: "If defined, will automatically stop the VM after the inactivity period.",
 			Default:     "10m",
@@ -323,119 +194,15 @@ func azureInstanceSizes() []string {
 	}
 }
 
-func buildAgent(cfg *buildConfig) Agent {
-	return Agent{ //nolint:gosec // string values are shell var refs, not literal credentials
+func buildAgent(r *spec.Release) spec.Agent {
+	return spec.Agent{
 		Path:                    "${AGENT_PATH}",
 		InactivityTimeout:       "${INACTIVITY_TIMEOUT}",
 		InjectGitCredentials:    "${INJECT_GIT_CREDENTIALS}",
 		InjectDockerCredentials: "${INJECT_DOCKER_CREDENTIALS}",
-		Binaries: map[string]any{
-			"AZURE_PROVIDER": buildBinaries(cfg, linuxPlatforms()).AzureProvider,
-		},
-		Exec: map[string]any{
+		Binaries:                spec.Binaries{"AZURE_PROVIDER": r.Binaries(spec.Linux())},
+		Exec: map[string]string{
 			"shutdown": "${AZURE_PROVIDER} stop || shutdown",
 		},
 	}
-}
-
-func buildBinaries(cfg *buildConfig, platforms []string) Binaries {
-	return Binaries{AzureProvider: buildBinaryList(cfg, platforms)}
-}
-
-func buildBinaryList(cfg *buildConfig, platforms []string) []Binary {
-	result := make([]Binary, 0, len(platforms))
-	for _, platform := range platforms {
-		result = append(result, buildBinary(cfg, platform))
-	}
-	return result
-}
-
-func buildBinary(cfg *buildConfig, platform string) Binary {
-	osName, arch, _ := strings.Cut(platform, "/")
-
-	path := cfg.projectRoot
-	if !cfg.isRelease {
-		if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-			base, _ := url.Parse(path)
-			joined, _ := url.JoinPath(base.String(), buildDir(platform))
-			path = joined
-		} else {
-			absPath, _ := filepath.Abs(path)
-			path = filepath.Join(absPath, buildDir(platform))
-		}
-	}
-
-	filename := fmt.Sprintf("devsy-provider-%s-%s-%s", providerName, osName, arch)
-	if osName == "windows" {
-		filename += ".exe"
-	}
-
-	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
-		path, _ = url.JoinPath(path, filename)
-	} else {
-		path = filepath.Join(path, filename)
-	}
-
-	return Binary{
-		OS:       osName,
-		Arch:     arch,
-		Path:     path,
-		Checksum: cfg.checksums[filename],
-	}
-}
-
-const (
-	platformLinuxAMD64   = "linux/amd64"
-	platformLinuxARM64   = "linux/arm64"
-	platformDarwinAMD64  = "darwin/amd64"
-	platformDarwinARM64  = "darwin/arm64"
-	platformWindowsAMD64 = "windows/amd64"
-)
-
-func buildDir(platform string) string {
-	dirs := map[string]string{
-		platformLinuxAMD64:   "build_linux_amd64_v1",
-		platformLinuxARM64:   "build_linux_arm64_v8.0",
-		platformDarwinAMD64:  "build_darwin_amd64_v1",
-		platformDarwinARM64:  "build_darwin_arm64_v8.0",
-		platformWindowsAMD64: "build_windows_amd64_v1",
-	}
-	return dirs[platform]
-}
-
-func allPlatforms() []string {
-	return []string{
-		platformLinuxAMD64, platformLinuxARM64,
-		platformDarwinAMD64, platformDarwinARM64,
-		platformWindowsAMD64,
-	}
-}
-
-func linuxPlatforms() []string {
-	return []string{platformLinuxAMD64, platformLinuxARM64}
-}
-
-func parseChecksums(path string) (map[string]string, error) {
-	file, err := os.Open(path) //nolint:gosec // build-time tool reading goreleaser output
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = file.Close() }()
-
-	checksums := make(map[string]string)
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		if checksum, filename, ok := strings.Cut(scanner.Text(), " "); ok {
-			checksums[strings.TrimSpace(filename)] = checksum
-		}
-	}
-
-	return checksums, scanner.Err()
-}
-
-func getEnvOrDefault(key, defaultValue string) string {
-	if value := os.Getenv(key); value != "" {
-		return value
-	}
-	return defaultValue
 }

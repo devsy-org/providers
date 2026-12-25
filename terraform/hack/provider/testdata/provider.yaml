@@ -1,0 +1,80 @@
+name: terraform
+version: v0.0.0
+description: Devsy on Terraform
+icon: https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/terraform.svg
+optionGroups:
+- name: Terraform options
+  defaultVisible: true
+  options:
+  - TERRAFORM_PROJECT
+  - REGION
+  - DISK_SIZE
+  - IMAGE_DISK
+  - INSTANCE_TYPE
+- name: Agent options
+  options:
+  - AGENT_PATH
+  - INACTIVITY_TIMEOUT
+  - INJECT_DOCKER_CREDENTIALS
+  - INJECT_GIT_CREDENTIALS
+options:
+  AGENT_PATH:
+    description: The path where to inject the Devsy agent to.
+    default: /var/lib/toolbox/devsy
+  DISK_SIZE:
+    description: The disk size to use (GB).
+    default: "40"
+  IMAGE_DISK:
+    description: The disk image to use.
+  INACTIVITY_TIMEOUT:
+    description: If defined, will automatically stop the VM after the inactivity period.
+    default: 10m
+  INJECT_DOCKER_CREDENTIALS:
+    description: If Devsy should inject docker credentials into the remote host.
+    default: "true"
+  INJECT_GIT_CREDENTIALS:
+    description: If Devsy should inject git credentials into the remote host.
+    default: "true"
+  INSTANCE_TYPE:
+    description: The machine type to use.
+  REGION:
+    description: The cloud region to create the VM in. E.g. us-west-1.
+    required: true
+  TERRAFORM_PROJECT:
+    description: The path or repo where the terraform files are. E.g. ./examples/terraform or https://github.com/examples/terraform
+    required: true
+agent:
+  path: ${AGENT_PATH}
+  inactivityTimeout: ${INACTIVITY_TIMEOUT}
+  injectGitCredentials: ${INJECT_GIT_CREDENTIALS}
+  injectDockerCredentials: ${INJECT_DOCKER_CREDENTIALS}
+  exec:
+    shutdown: shutdown -P now
+binaries:
+  TERRAFORM_PROVIDER:
+  - os: linux
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-terraform/releases/download/v0.0.0/devsy-provider-terraform-linux-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: linux
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-terraform/releases/download/v0.0.0/devsy-provider-terraform-linux-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-terraform/releases/download/v0.0.0/devsy-provider-terraform-darwin-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-terraform/releases/download/v0.0.0/devsy-provider-terraform-darwin-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: windows
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-terraform/releases/download/v0.0.0/devsy-provider-terraform-windows-amd64.exe
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: ${TERRAFORM_PROVIDER} command
+  create: ${TERRAFORM_PROVIDER} create
+  delete: ${TERRAFORM_PROVIDER} delete
+  init: ${TERRAFORM_PROVIDER} init
+  status: ${TERRAFORM_PROVIDER} status
