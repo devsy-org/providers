@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -104,14 +105,14 @@ func (r *Release) binary(platform string) (Binary, error) {
 		return Binary{}, fmt.Errorf("missing checksum for %s", file)
 	}
 
-	path, err := r.path(goos, arch, file)
+	location, err := r.location(goos, arch, file)
 	if err != nil {
 		return Binary{}, err
 	}
-	return Binary{OS: goos, Arch: arch, Path: path, Checksum: checksum}, nil
+	return Binary{OS: goos, Arch: arch, Path: location, Checksum: checksum}, nil
 }
 
-func (r *Release) path(goos, arch, file string) (string, error) {
+func (r *Release) location(goos, arch, file string) (string, error) {
 	remote := strings.HasPrefix(r.Root, "http://") || strings.HasPrefix(r.Root, "https://")
 	elements := []string{file}
 	if !r.published() {
@@ -123,7 +124,13 @@ func (r *Release) path(goos, arch, file string) (string, error) {
 	}
 
 	if remote {
-		return url.JoinPath(r.Root, elements...)
+		base, err := url.Parse(r.Root)
+		if err != nil {
+			return "", fmt.Errorf("parse PROJECT_ROOT: %w", err)
+		}
+		base.Path = path.Join(append([]string{"/", base.Path}, elements...)...)
+		base.RawPath = ""
+		return base.String(), nil
 	}
 	root, err := filepath.Abs(r.Root)
 	if err != nil {
