@@ -43,7 +43,10 @@ func (s State) String() string {
 
 const KindInstance = "instance"
 
-var ErrNotFound = errors.New("machine not found")
+var (
+	ErrNotFound          = errors.New("machine not found")
+	ErrCleanupIncomplete = errors.New("cleanup did not finish, run delete for this machine to remove what is left")
+)
 
 type Instance struct {
 	ID      string

@@ -11,7 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/smithy-go"
 	"github.com/devsy-org/devsy/pkg/log"
-	"github.com/devsy-org/providers/machine"
+	"github.com/devsy-org/providers/lib/machine"
 )
 
 const kindVolume = "volume"

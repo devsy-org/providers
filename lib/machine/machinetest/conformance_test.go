@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/providers/machine"
-	"github.com/devsy-org/providers/machine/machinetest"
+	"github.com/devsy-org/providers/lib/machine"
+	"github.com/devsy-org/providers/lib/machine/machinetest"
 )
 
 func TestEngineAgainstFakeCloud(t *testing.T) {

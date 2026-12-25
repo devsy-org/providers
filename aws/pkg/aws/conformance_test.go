@@ -20,8 +20,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
-	"github.com/devsy-org/providers/machine"
-	"github.com/devsy-org/providers/machine/machinetest"
+	"github.com/devsy-org/providers/lib/machine"
+	"github.com/devsy-org/providers/lib/machine/machinetest"
 	"github.com/stretchr/testify/require"
 )
 

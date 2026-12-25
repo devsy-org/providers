@@ -1,0 +1,121 @@
+package machinetest_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/devsy-org/providers/lib/machine"
+	"github.com/devsy-org/providers/lib/machine/machinetest"
+)
+
+func fastEngine(cloud *machinetest.Cloud, id, folder string) *machine.Engine {
+	return &machine.Engine{
+		Driver:    cloud.Driver(id),
+		MachineID: id,
+		Folder:    folder,
+		Backoff:   machine.Backoff{Initial: time.Millisecond, Max: 2 * time.Millisecond},
+	}
+}
+
+func TestInterruptedCreateLeavesNothing(t *testing.T) {
+	for _, step := range []string{machinetest.StepRunInstance, machinetest.StepAttachVolume} {
+		t.Run(step, func(t *testing.T) {
+			cloud := machinetest.NewCloud()
+			ctx, cancel := context.WithCancel(t.Context())
+			cloud.OnStep(step, cancel)
+			err := fastEngine(cloud, "m", t.TempDir()).Create(ctx)
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("create returned %v, want context.Canceled", err)
+			}
+			if left := cloud.Billable(); len(left) > 0 {
+				t.Fatalf("interrupted create left %v", left)
+			}
+		})
+	}
+}
+
+func TestFailedCleanupIsReportedAndFinishedByDelete(t *testing.T) {
+	cloud := machinetest.NewCloud()
+	folder := t.TempDir()
+	cloud.Fail(machinetest.StepAttachVolume)
+	cloud.FailTimes(machinetest.StepDeleteInstance, 1)
+	err := fastEngine(cloud, "m", folder).Create(t.Context())
+	if !errors.Is(err, machine.ErrCleanupIncomplete) || !errors.Is(err, machinetest.ErrInjected) {
+		t.Fatalf("create returned %v, want the cause and ErrCleanupIncomplete", err)
+	}
+	if len(cloud.Billable()) == 0 {
+		t.Fatal("test expected leftovers after a failed cleanup")
+	}
+	journal, err := machine.LoadJournal(folder)
+	if err != nil || journal.Phase != machine.PhaseCreating || len(journal.Resources) == 0 {
+		t.Fatalf("journal after failed cleanup = %+v, %v", journal, err)
+	}
+	if err := fastEngine(cloud, "m", folder).Delete(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if left := cloud.Billable(); len(left) > 0 {
+		t.Fatalf("delete left %v", left)
+	}
+}
+
+func TestDeleteWithoutStateFolderRemovesTaggedMachines(t *testing.T) {
+	cloud := machinetest.NewCloud()
+	cloud.AddInstance("m", machine.StateRunning)
+	cloud.AddInstance("m", machine.StateStopped)
+	other := cloud.AddInstance("other", machine.StateRunning)
+	if err := fastEngine(cloud, "m", "").Delete(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if left := cloud.Billable(); len(left) != 1 || left[0] != other {
+		t.Fatalf("billable after delete = %v, want only %s", left, other)
+	}
+}
+
+func TestFailedDeleteOfReleasedMachineDoesNotMarkItForReplacement(t *testing.T) {
+	cloud := machinetest.NewCloud()
+	folder := t.TempDir()
+	id := cloud.AddInstance("m", machine.StateRunning)
+	cloud.Fail(machinetest.StepDeleteInstance)
+	if err := fastEngine(cloud, "m", folder).Delete(t.Context()); err == nil {
+		t.Fatal("delete succeeded although the cloud refused")
+	}
+	if err := fastEngine(cloud, "m", folder).Create(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if left := cloud.Billable(); len(left) != 1 || left[0] != id {
+		t.Fatalf("create after a failed delete replaced the machine: %v, want %s", left, id)
+	}
+}
+
+func TestWaitsEndAtTheirDeadline(t *testing.T) {
+	cloud := machinetest.NewCloud()
+	cloud.Settle = 1 << 30
+	engine := fastEngine(cloud, "m", t.TempDir())
+	engine.Timeouts = machine.Timeouts{Create: 50 * time.Millisecond, Cleanup: time.Second, Delete: 50 * time.Millisecond}
+	start := time.Now()
+	err := engine.Create(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("create returned %v, want a timeout", err)
+	}
+	if time.Since(start) > 5*time.Second {
+		t.Fatalf("create took %s", time.Since(start))
+	}
+}
+
+type exitError struct{ code int }
+
+func (e exitError) Error() string   { return "exit" }
+func (e exitError) ExitStatus() int { return e.code }
+
+func TestExitCodeComesFromTheRemoteCommand(t *testing.T) {
+	code, ok := machine.ExitCode(errors.Join(errors.New("wrapped"), exitError{code: 3}))
+	if !ok || code != 3 {
+		t.Fatalf("ExitCode = %d, %v", code, ok)
+	}
+	if _, ok := machine.ExitCode(errors.New("plain")); ok {
+		t.Fatal("a plain error has no exit code")
+	}
+}

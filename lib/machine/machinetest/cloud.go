@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/devsy-org/providers/machine"
+	"github.com/devsy-org/providers/lib/machine"
 )
 
 const (

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/devsy-org/providers/machine"
+	"github.com/devsy-org/providers/lib/machine"
 )
 
 type Faults struct {

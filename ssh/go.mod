@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/devsy-org/devsy v1.31.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261204022749-20edae8b9482
+	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/kballard/go-shellquote v0.0.0-20180428030007-95032a82bc51
 	github.com/onsi/ginkgo/v2 v2.33.1
@@ -300,3 +301,5 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 	tailscale.com v1.102.4 // indirect
 )
+
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine

@@ -9,7 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/devsy-org/devsy/pkg/log"
-	"github.com/devsy-org/providers/machine"
+	"github.com/devsy-org/providers/lib/machine"
 )
 
 // createDataVolume creates a standalone EBS volume so the volume ID is known

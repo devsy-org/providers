@@ -131,6 +131,9 @@ func (e *Engine) Create(ctx context.Context) error {
 		err = e.waitRunning(createCtx, timeouts.Create)
 	}
 	if err != nil {
+		if ctx.Err() == nil && errors.Is(createCtx.Err(), context.DeadlineExceeded) {
+			err = fmt.Errorf("timed out after %s: %w", timeouts.Create, err)
+		}
 		return e.rollback(ctx, tx, fmt.Errorf("create machine %s: %w", e.MachineID, err))
 	}
 	tx.journal.Phase = PhaseReady
@@ -163,10 +166,7 @@ func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {
 	}
 	removeErr := e.remove(cleanupCtx, found, tx.journal)
 	if err := errors.Join(findErr, removeErr); err != nil {
-		return fmt.Errorf(
-			"%w\ncleanup did not finish, run delete for this machine to remove what is left: %w",
-			cause, err,
-		)
+		return fmt.Errorf("%w\n%w: %w", cause, ErrCleanupIncomplete, err)
 	}
 	return cause
 }

@@ -14,7 +14,7 @@ require (
 	github.com/aws/smithy-go v1.28.7
 	github.com/devsy-org/devsy v1.31.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261204022749-20edae8b9482
-	github.com/devsy-org/providers/machine v0.0.0
+	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
@@ -220,4 +220,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace github.com/devsy-org/providers/machine => ../machine
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine

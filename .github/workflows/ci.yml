@@ -62,7 +62,12 @@ jobs:
       - name: Install login shells
         if: matrix.provider == 'ssh'
         run: sudo apt-get update && sudo apt-get install -y zsh fish
+      - name: Install the AWS simulator
+        if: matrix.provider == 'aws'
+        run: pipx install 'moto[server]'
       - name: Unit tests
+        env:
+          DEVSY_TEST_REQUIRE_SIMULATOR: ${{ matrix.provider == 'aws' && '1' || '' }}
         run: go test $(go list ./... | grep -v '/e2e')
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
         if: github.event_name == 'pull_request'
@@ -88,6 +93,29 @@ jobs:
       - name: Unit tests
         run: go test ./...
 
+  machine:
+    name: shared machine engine
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: lib/machine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: lib/machine/go.mod
+          cache: false
+      - name: Unit tests
+        run: go test -race ./...
+      - name: Build for Windows
+        run: GOOS=windows go build ./...
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        with:
+          version: v2.16.0
+          working-directory: lib/machine
+
   docker-sandbox:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.providers), 'docker-sandbox')
@@ -100,7 +128,7 @@ jobs:
 
   success:
     name: CI Success
-    needs: [changes, check, harvester-windows, docker-sandbox, microsandbox]
+    needs: [changes, check, machine, harvester-windows, docker-sandbox, microsandbox]
     if: always()
     runs-on: ubuntu-latest
     steps:
