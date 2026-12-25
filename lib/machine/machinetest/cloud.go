@@ -105,6 +105,7 @@ func (c *Cloud) ClearFaults() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	clear(c.faults)
+	clear(c.hooks)
 }
 
 func (c *Cloud) Driver(machineID string) *CloudDriver {

@@ -33,6 +33,21 @@ const (
 type apiFaults struct {
 	mu     sync.Mutex
 	failed map[string]int
+	hooks  map[string]func()
+}
+
+func (f *apiFaults) interrupt(operation string, cancel func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hooks[operation] = cancel
+}
+
+func (f *apiFaults) hook(operation string) func() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	hook := f.hooks[operation]
+	delete(f.hooks, operation)
+	return hook
 }
 
 func (f *apiFaults) fail(operation string) {
@@ -45,6 +60,7 @@ func (f *apiFaults) clear() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	clear(f.failed)
+	clear(f.hooks)
 }
 
 func (f *apiFaults) take(operation string) bool {
@@ -66,6 +82,9 @@ func (f *apiFaults) install(stack *middleware.Stack) error {
 			next middleware.InitializeHandler,
 		) (middleware.InitializeOutput, middleware.Metadata, error) {
 			operation := awsmiddleware.GetOperationName(ctx)
+			if hook := f.hook(operation); hook != nil {
+				hook()
+			}
 			if f.take(operation) {
 				return middleware.InitializeOutput{}, middleware.Metadata{}, &smithy.GenericAPIError{
 					Code:    "InjectedFailure",
@@ -158,7 +177,7 @@ func newSimulator(t *testing.T) *simulator {
 	} {
 		t.Setenv(key, value)
 	}
-	sim := &simulator{faults: &apiFaults{failed: map[string]int{}}}
+	sim := &simulator{faults: &apiFaults{failed: map[string]int{}, hooks: map[string]func(){}}}
 	cfg, err := awsConfig.LoadDefaultConfig(t.Context())
 	if err != nil {
 		t.Fatalf("load AWS config for the simulator: %v", err)
@@ -271,6 +290,7 @@ func TestConformanceAgainstSimulator(t *testing.T) {
 			DeleteSteps: []string{"TerminateInstances", "DeleteVolume"},
 			FindStep:    "DescribeInstances",
 			Fail:        sim.faults.fail,
+			Interrupt:   sim.faults.interrupt,
 			Clear:       sim.faults.clear,
 		},
 		Timeout: 30 * time.Second,

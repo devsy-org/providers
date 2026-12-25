@@ -46,7 +46,12 @@ func TestCommandConformance(t *testing.T) {
 				stdin io.Reader,
 				stdout, stderr io.Writer,
 			) error {
-				return Command(ctx, provider, command, Streams{Stdin: stdin, Stdout: stdout, Stderr: stderr})
+				return Command(
+					ctx,
+					provider,
+					command,
+					Streams{Stdin: stdin, Stdout: stdout, Stderr: stderr},
+				)
 			})
 		})
 	}

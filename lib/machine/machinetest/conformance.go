@@ -20,6 +20,7 @@ type Faults struct {
 	DeleteSteps []string
 	FindStep    string
 	Fail        func(step string)
+	Interrupt   func(step string, cancel func())
 	Clear       func()
 }
 
@@ -136,15 +137,25 @@ func Conformance(t *testing.T, h Harness) {
 	if h.Duplicate != nil {
 		t.Run("DeleteRemovesDuplicates", func(t *testing.T) { duplicates(newRun(t, h)) })
 	}
-	if h.Faults == nil {
-		return
+	if h.Faults != nil {
+		faultConformance(t, h)
 	}
+}
+
+func faultConformance(t *testing.T, h Harness) {
+	t.Helper()
 	for _, step := range h.Faults.CreateSteps {
 		t.Run("CreateFailingAt/"+step, func(t *testing.T) { createFails(newRun(t, h), step) })
 		for _, del := range h.Faults.DeleteSteps {
 			t.Run("CreateFailingAt/"+step+"/CleanupFailingAt/"+del, func(t *testing.T) {
 				createAndCleanupFail(newRun(t, h), step, del)
 			})
+		}
+		if h.Faults.Interrupt != nil {
+			t.Run(
+				"CreateInterruptedAt/"+step,
+				func(t *testing.T) { createInterrupted(newRun(t, h), step) },
+			)
 		}
 	}
 	if h.Faults.FindStep != "" {
@@ -358,5 +369,19 @@ func statusError(r *run) {
 			status,
 		)
 	}
+	r.status(machine.StatusRunning)
+}
+
+func createInterrupted(r *run, step string) {
+	ctx, cancel := context.WithCancel(r.ctx())
+	defer cancel()
+	r.h.Faults.Interrupt(step, cancel)
+	if err := r.engine().Create(ctx); !errors.Is(err, context.Canceled) {
+		r.t.Fatalf("create interrupted at %s returned %v, want context.Canceled", step, err)
+	}
+	r.h.Faults.Clear()
+	r.nothingLeft()
+	r.status(machine.StatusNotFound)
+	r.must("create after an interrupted create", r.engine().Create(r.ctx()))
 	r.status(machine.StatusRunning)
 }
