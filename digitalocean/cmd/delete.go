@@ -2,11 +2,7 @@ package cmd
 
 import (
 	"context"
-	"time"
 
-	"github.com/devsy-org/devsy/pkg/client"
-	"github.com/devsy-org/devsy/pkg/log"
-	"github.com/devsy-org/providers/digitalocean/pkg/digitalocean"
 	"github.com/devsy-org/providers/digitalocean/pkg/options"
 	"github.com/spf13/cobra"
 )
@@ -20,13 +16,13 @@ func NewDeleteCmd() *cobra.Command {
 	deleteCmd := &cobra.Command{
 		Use:   "delete",
 		Short: "Delete an instance",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			options, err := options.FromEnv(false)
 			if err != nil {
 				return err
 			}
 
-			return cmd.Run(context.Background(), options)
+			return cmd.Run(cobraCmd.Context(), options)
 		},
 	}
 
@@ -35,25 +31,5 @@ func NewDeleteCmd() *cobra.Command {
 
 // Run runs the command logic
 func (cmd *DeleteCmd) Run(ctx context.Context, options *options.Options) error {
-	digitalOceanClient := digitalocean.NewDigitalOcean(options.Token)
-	err := digitalOceanClient.Delete(ctx, options.MachineID)
-	if err != nil {
-		return err
-	}
-
-	// wait until deleted
-	for {
-		status, err := digitalOceanClient.Status(ctx, options.MachineID)
-		if err != nil {
-			log.Errorf("Error retrieving droplet status: %v", err)
-			break
-		} else if status == client.StatusNotFound {
-			break
-		}
-
-		// make sure we don't spam
-		time.Sleep(time.Second)
-	}
-
-	return nil
+	return newEngine(options).Delete(ctx)
 }
