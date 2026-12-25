@@ -2,6 +2,7 @@ package aws
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -34,33 +35,74 @@ func create(ctx context.Context, providerAws *AwsProvider, tx *machine.Tx) error
 		return err
 	}
 
-	svc := ec2.NewFromConfig(cfg)
-
-	log.Debugf("launching EC2 instance")
-	result, instanceID, err := runInstances(ctx, svc, instance, opts.MachineID)
+	result, instanceID, err := runRecordedInstance(ctx, providerAws, tx, instance)
 	if err != nil {
 		return err
 	}
-	if err := tx.Record(machine.Resource{Kind: machine.KindInstance, ID: instanceID}); err != nil {
+
+	if err := attachRecordedVolume(
+		ctx,
+		providerAws,
+		tx,
+		volumeAttachment{instanceID, dataVolumeID},
+	); err != nil {
 		return err
 	}
-	log.Debugf("EC2 instance launched: %s", instanceID)
 
-	if err := attachDataVolumeIfPresent(ctx, providerAws, instanceID, dataVolumeID); err != nil {
-		return err
-	}
-	if dataVolumeID != "" {
-		if err := tx.Forget(machine.Resource{Kind: kindVolume, ID: dataVolumeID}); err != nil {
-			return err
-		}
-	}
-
-	if _, err := upsertRoute53ForInstance(ctx, providerAws, r53Zone, result.Instances[0]); err != nil {
+	if _, err := upsertRoute53ForInstance(
+		ctx,
+		providerAws,
+		r53Zone,
+		result.Instances[0],
+	); err != nil {
 		return fmt.Errorf("create Route53 record: %w", err)
 	}
 
 	log.Debugf("instance %s created", instanceID)
 	return nil
+}
+
+func runRecordedInstance(
+	ctx context.Context,
+	providerAws *AwsProvider,
+	tx *machine.Tx,
+	input *ec2.RunInstancesInput,
+) (*ec2.RunInstancesOutput, string, error) {
+	log.Debugf("launching EC2 instance")
+	svc := ec2.NewFromConfig(providerAws.AwsConfig)
+	result, instanceID, err := runInstances(ctx, svc, input, providerAws.Config.MachineID)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(result.Instances) == 0 {
+		return nil, "", errors.New("EC2 started no instance")
+	}
+	if err := tx.Record(machine.Resource{Kind: machine.KindInstance, ID: instanceID}); err != nil {
+		return nil, "", err
+	}
+	log.Debugf("EC2 instance launched: %s", instanceID)
+	return result, instanceID, nil
+}
+
+type volumeAttachment struct {
+	instanceID string
+	volumeID   string
+}
+
+func attachRecordedVolume(
+	ctx context.Context,
+	providerAws *AwsProvider,
+	tx *machine.Tx,
+	attachment volumeAttachment,
+) error {
+	instanceID, dataVolumeID := attachment.instanceID, attachment.volumeID
+	if dataVolumeID == "" {
+		return nil
+	}
+	if err := attachDataVolumeIfPresent(ctx, providerAws, instanceID, dataVolumeID); err != nil {
+		return err
+	}
+	return tx.Forget(machine.Resource{Kind: kindVolume, ID: dataVolumeID})
 }
 
 func runInstances(

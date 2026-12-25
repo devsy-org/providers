@@ -11,7 +11,8 @@ import (
 	"github.com/devsy-org/providers/lib/machine/machinetest"
 )
 
-func fastEngine(cloud *machinetest.Cloud, id, folder string) *machine.Engine {
+func fastEngine(cloud *machinetest.Cloud, folder string) *machine.Engine {
+	const id = "m"
 	return &machine.Engine{
 		Driver:    cloud.Driver(id),
 		MachineID: id,
@@ -26,7 +27,7 @@ func TestInterruptedCreateLeavesNothing(t *testing.T) {
 			cloud := machinetest.NewCloud()
 			ctx, cancel := context.WithCancel(t.Context())
 			cloud.OnStep(step, cancel)
-			err := fastEngine(cloud, "m", t.TempDir()).Create(ctx)
+			err := fastEngine(cloud, t.TempDir()).Create(ctx)
 			if !errors.Is(err, context.Canceled) {
 				t.Fatalf("create returned %v, want context.Canceled", err)
 			}
@@ -42,18 +43,15 @@ func TestFailedCleanupIsReportedAndFinishedByDelete(t *testing.T) {
 	folder := t.TempDir()
 	cloud.Fail(machinetest.StepAttachVolume)
 	cloud.FailTimes(machinetest.StepDeleteInstance, 1)
-	err := fastEngine(cloud, "m", folder).Create(t.Context())
+	err := fastEngine(cloud, folder).Create(t.Context())
 	if !errors.Is(err, machine.ErrCleanupIncomplete) || !errors.Is(err, machinetest.ErrInjected) {
 		t.Fatalf("create returned %v, want the cause and ErrCleanupIncomplete", err)
 	}
 	if len(cloud.Billable()) == 0 {
 		t.Fatal("test expected leftovers after a failed cleanup")
 	}
-	journal, err := machine.LoadJournal(folder)
-	if err != nil || journal.Phase != machine.PhaseCreating || len(journal.Resources) == 0 {
-		t.Fatalf("journal after failed cleanup = %+v, %v", journal, err)
-	}
-	if err := fastEngine(cloud, "m", folder).Delete(t.Context()); err != nil {
+	requireCreatingJournal(t, folder)
+	if err := fastEngine(cloud, folder).Delete(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if left := cloud.Billable(); len(left) > 0 {
@@ -66,7 +64,7 @@ func TestDeleteWithoutStateFolderRemovesTaggedMachines(t *testing.T) {
 	cloud.AddInstance("m", machine.StateRunning)
 	cloud.AddInstance("m", machine.StateStopped)
 	other := cloud.AddInstance("other", machine.StateRunning)
-	if err := fastEngine(cloud, "m", "").Delete(t.Context()); err != nil {
+	if err := fastEngine(cloud, "").Delete(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if left := cloud.Billable(); len(left) != 1 || left[0] != other {
@@ -79,10 +77,10 @@ func TestFailedDeleteOfReleasedMachineDoesNotMarkItForReplacement(t *testing.T) 
 	folder := t.TempDir()
 	id := cloud.AddInstance("m", machine.StateRunning)
 	cloud.Fail(machinetest.StepDeleteInstance)
-	if err := fastEngine(cloud, "m", folder).Delete(t.Context()); err == nil {
+	if err := fastEngine(cloud, folder).Delete(t.Context()); err == nil {
 		t.Fatal("delete succeeded although the cloud refused")
 	}
-	if err := fastEngine(cloud, "m", folder).Create(t.Context()); err != nil {
+	if err := fastEngine(cloud, folder).Create(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if left := cloud.Billable(); len(left) != 1 || left[0] != id {
@@ -93,8 +91,12 @@ func TestFailedDeleteOfReleasedMachineDoesNotMarkItForReplacement(t *testing.T) 
 func TestWaitsEndAtTheirDeadline(t *testing.T) {
 	cloud := machinetest.NewCloud()
 	cloud.Settle = 1 << 30
-	engine := fastEngine(cloud, "m", t.TempDir())
-	engine.Timeouts = machine.Timeouts{Create: 50 * time.Millisecond, Cleanup: time.Second, Delete: 50 * time.Millisecond}
+	engine := fastEngine(cloud, t.TempDir())
+	engine.Timeouts = machine.Timeouts{
+		Create:  50 * time.Millisecond,
+		Cleanup: time.Second,
+		Delete:  50 * time.Millisecond,
+	}
 	start := time.Now()
 	err := engine.Create(t.Context())
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
@@ -117,5 +119,13 @@ func TestExitCodeComesFromTheRemoteCommand(t *testing.T) {
 	}
 	if _, ok := machine.ExitCode(errors.New("plain")); ok {
 		t.Fatal("a plain error has no exit code")
+	}
+}
+
+func requireCreatingJournal(t *testing.T, folder string) {
+	t.Helper()
+	journal, err := machine.LoadJournal(folder)
+	if err != nil || journal.Phase != machine.PhaseCreating || len(journal.Resources) == 0 {
+		t.Fatalf("journal after failed cleanup = %+v, %v", journal, err)
 	}
 }

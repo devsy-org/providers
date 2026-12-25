@@ -157,7 +157,9 @@ func createThenRunning(r *run) {
 	r.must("create", r.engine().Create(r.ctx()))
 	r.status(machine.StatusRunning)
 	if len(r.added()) == 0 {
-		r.t.Fatal("create made nothing the harness can see; Billable is not looking at the simulator")
+		r.t.Fatal(
+			"create made nothing the harness can see; Billable is not looking at the simulator",
+		)
 	}
 }
 
@@ -173,7 +175,11 @@ func createTwice(r *run) {
 	r.must("create on a stopped machine", r.engine().Create(r.ctx()))
 	r.status(machine.StatusRunning)
 	if third := r.added(); !slices.Equal(first, third) {
-		r.t.Fatalf("create on a stopped machine changed what exists: before %v, after %v", first, third)
+		r.t.Fatalf(
+			"create on a stopped machine changed what exists: before %v, after %v",
+			first,
+			third,
+		)
 	}
 	r.must("delete", r.engine().Delete(r.ctx()))
 	r.status(machine.StatusNotFound)
@@ -258,7 +264,10 @@ func leftovers(r *run) {
 	r.must("leftovers", r.engine().Leftovers(r.ctx(), &out))
 	owned = nil
 	r.must("decode leftovers", json.Unmarshal(out.Bytes(), &owned))
-	if slices.ContainsFunc(owned, func(o machine.Owned) bool { return strings.HasSuffix(o.MachineID, r.id) }) {
+	if slices.ContainsFunc(
+		owned,
+		func(o machine.Owned) bool { return strings.HasSuffix(o.MachineID, r.id) },
+	) {
 		r.t.Fatalf("leftovers still lists deleted machine %s: %s", r.id, out.String())
 	}
 }
@@ -344,7 +353,10 @@ func statusError(r *run) {
 	r.h.Faults.Fail(r.h.Faults.FindStep)
 	status, err := r.engine().Status(r.ctx())
 	if err == nil {
-		r.t.Fatalf("status returned %s although the lookup failed; a failed lookup must be an error", status)
+		r.t.Fatalf(
+			"status returned %s although the lookup failed; a failed lookup must be an error",
+			status,
+		)
 	}
 	r.status(machine.StatusRunning)
 }

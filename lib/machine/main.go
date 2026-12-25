@@ -32,8 +32,10 @@ type Shell struct {
 	Stderr func(err error) []byte
 }
 
-func NotifyContext(parent context.Context) (context.Context, func() os.Signal, func()) {
-	ctx, cancel := context.WithCancel(parent)
+func NotifyContext(
+	parent context.Context,
+) (ctx context.Context, received func() os.Signal, stop func()) {
+	signalCtx, cancel := context.WithCancel(parent)
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	var first atomic.Value
@@ -42,14 +44,16 @@ func NotifyContext(parent context.Context) (context.Context, func() os.Signal, f
 		case sig := <-signals:
 			first.Store(sig)
 			cancel()
-		case <-ctx.Done():
+		case <-signalCtx.Done():
 		}
 	}()
-	received := func() os.Signal {
-		sig, _ := first.Load().(os.Signal)
-		return sig
+	received = func() os.Signal {
+		if sig, ok := first.Load().(os.Signal); ok {
+			return sig
+		}
+		return nil
 	}
-	return ctx, received, func() {
+	return signalCtx, received, func() {
 		signal.Stop(signals)
 		cancel()
 	}

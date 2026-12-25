@@ -46,7 +46,12 @@ type Cloud struct {
 }
 
 func NewCloud() *Cloud {
-	return &Cloud{volumes: map[string]string{}, faults: map[string]int{}, hooks: map[string]func(){}, Settle: 2}
+	return &Cloud{
+		volumes: map[string]string{},
+		faults:  map[string]int{},
+		hooks:   map[string]func(){},
+		Settle:  2,
+	}
 }
 
 func (c *Cloud) Fail(step string) {
@@ -65,25 +70,6 @@ func (c *Cloud) OnStep(step string, hook func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.hooks[step] = hook
-}
-
-func (c *Cloud) step(name string) error {
-	if hook := c.hooks[name]; hook != nil {
-		delete(c.hooks, name)
-		c.mu.Unlock()
-		hook()
-		c.mu.Lock()
-	}
-	if c.faults[name] > 0 {
-		c.faults[name]--
-		return fmt.Errorf("%s: %w", name, ErrInjected)
-	}
-	return nil
-}
-
-func (c *Cloud) nextID(prefix string) string {
-	c.seq++
-	return fmt.Sprintf("%s-%04d", prefix, c.seq)
 }
 
 func (c *Cloud) Billable() []string {
@@ -115,8 +101,33 @@ func (c *Cloud) AddInstance(machineID string, state machine.State) string {
 	return inst.id
 }
 
+func (c *Cloud) ClearFaults() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	clear(c.faults)
+}
+
 func (c *Cloud) Driver(machineID string) *CloudDriver {
 	return &CloudDriver{cloud: c, machineID: machineID}
+}
+
+func (c *Cloud) step(name string) error {
+	if hook := c.hooks[name]; hook != nil {
+		delete(c.hooks, name)
+		c.mu.Unlock()
+		hook()
+		c.mu.Lock()
+	}
+	if c.faults[name] > 0 {
+		c.faults[name]--
+		return fmt.Errorf("%s: %w", name, ErrInjected)
+	}
+	return nil
+}
+
+func (c *Cloud) nextID(prefix string) string {
+	c.seq++
+	return fmt.Sprintf("%s-%04d", prefix, c.seq)
 }
 
 type CloudDriver struct {
@@ -143,23 +154,15 @@ func (d *CloudDriver) Find(context.Context) ([]machine.Instance, error) {
 	var out []machine.Instance
 	kept := c.instances[:0]
 	for _, inst := range c.instances {
-		if inst.settle > 0 {
-			inst.settle--
-			if inst.settle == 0 {
-				switch inst.state {
-				case machine.StateStarting:
-					inst.state = machine.StateRunning
-				case machine.StateStopping:
-					inst.state = machine.StateStopped
-				case machine.StateDeleting:
-					continue
-				case machine.StateRunning, machine.StateStopped:
-				}
-			}
+		if inst.tick() {
+			continue
 		}
 		kept = append(kept, inst)
 		if inst.machine == d.machineID {
-			out = append(out, machine.Instance{ID: inst.id, State: inst.state, Created: inst.created})
+			out = append(
+				out,
+				machine.Instance{ID: inst.id, State: inst.state, Created: inst.created},
+			)
 		}
 	}
 	c.instances = kept
@@ -207,15 +210,6 @@ func (d *CloudDriver) Create(ctx context.Context, tx *machine.Tx) error {
 	inst.volume = volume
 	c.volumes[volume] = inst.id
 	return ctx.Err()
-}
-
-func (d *CloudDriver) get(id string) *cloudInstance {
-	for _, inst := range d.cloud.instances {
-		if inst.id == id {
-			return inst
-		}
-	}
-	return nil
 }
 
 func (d *CloudDriver) Start(_ context.Context, instance machine.Instance) error {
@@ -305,8 +299,31 @@ func (d *CloudDriver) List(context.Context) ([]machine.Owned, error) {
 	return out, nil
 }
 
-func (c *Cloud) ClearFaults() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	clear(c.faults)
+func (d *CloudDriver) get(id string) *cloudInstance {
+	for _, inst := range d.cloud.instances {
+		if inst.id == id {
+			return inst
+		}
+	}
+	return nil
+}
+
+func (i *cloudInstance) tick() (gone bool) {
+	if i.settle == 0 {
+		return false
+	}
+	i.settle--
+	if i.settle > 0 {
+		return false
+	}
+	switch i.state {
+	case machine.StateStarting:
+		i.state = machine.StateRunning
+	case machine.StateStopping:
+		i.state = machine.StateStopped
+	case machine.StateDeleting:
+		return true
+	case machine.StateRunning, machine.StateStopped:
+	}
+	return false
 }

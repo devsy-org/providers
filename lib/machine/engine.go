@@ -22,60 +22,6 @@ type Engine struct {
 	Logf      func(format string, args ...any)
 }
 
-func (e *Engine) logf(format string, args ...any) {
-	if e.Logf != nil {
-		e.Logf(format, args...)
-	}
-}
-
-func (e *Engine) retryable(err error) bool {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return false
-	}
-	if c, ok := e.Driver.(RetryClassifier); ok {
-		return c.Retryable(err)
-	}
-	return false
-}
-
-func (e *Engine) retry(ctx context.Context, fn func(ctx context.Context) error) error {
-	return Retry(ctx, 4, e.Backoff, e.retryable, fn)
-}
-
-func (e *Engine) find(ctx context.Context) ([]Instance, error) {
-	var found []Instance
-	err := e.retry(ctx, func(ctx context.Context) error {
-		var err error
-		found, err = e.Driver.Find(ctx)
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("look up machine %s: %w", e.MachineID, err)
-	}
-	slices.SortStableFunc(found, func(a, b Instance) int {
-		return cmp.Or(b.Created.Compare(a.Created), cmp.Compare(a.ID, b.ID))
-	})
-	return found, nil
-}
-
-func live(found []Instance) []Instance {
-	var out []Instance
-	for _, inst := range found {
-		if inst.State != StateDeleting {
-			out = append(out, inst)
-		}
-	}
-	return out
-}
-
-func (e *Engine) live(ctx context.Context) ([]Instance, error) {
-	found, err := e.find(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return live(found), nil
-}
-
 func (e *Engine) Status(ctx context.Context) (Status, error) {
 	instances, err := e.live(ctx)
 	if err != nil {
@@ -119,25 +65,142 @@ func (e *Engine) Create(ctx context.Context) error {
 		}
 		return e.markReady(journal, existing)
 	}
+	return e.createNew(ctx, timeouts.Create)
+}
 
+func (e *Engine) Delete(ctx context.Context) error {
+	journal, journalErr := LoadJournal(e.Folder)
+	if journalErr != nil {
+		e.logf("ignoring unreadable machine state: %v", journalErr)
+		journal = Journal{}
+	}
+	found, err := e.find(ctx)
+	if err != nil {
+		return err
+	}
+	if len(found) == 0 && len(journal.Resources) == 0 {
+		e.logf("machine %s does not exist, nothing to delete", e.MachineID)
+		return removeJournal(e.Folder)
+	}
+	if err := e.remove(ctx, found, journal); err != nil {
+		return fmt.Errorf("delete machine %s: %w", e.MachineID, err)
+	}
+	return nil
+}
+
+func (e *Engine) Stop(ctx context.Context) error {
+	instances, err := e.live(ctx)
+	if err != nil {
+		return err
+	}
+	if len(instances) == 0 {
+		return fmt.Errorf("stop machine %s: %w", e.MachineID, ErrNotFound)
+	}
+	if err := e.stopAll(ctx, instances); err != nil || e.NoWait {
+		return err
+	}
+	return e.waitFor(
+		ctx,
+		"machine "+e.MachineID+" to stop",
+		e.Timeouts.withDefaults().Stop,
+		e.allStopped,
+	)
+}
+
+func (e *Engine) Start(ctx context.Context) error {
+	instances, err := e.live(ctx)
+	if err != nil {
+		return err
+	}
+	if len(instances) == 0 {
+		return fmt.Errorf("start machine %s: %w", e.MachineID, ErrNotFound)
+	}
+	return e.ensureRunning(ctx, e.Timeouts.withDefaults().Start)
+}
+
+func (e *Engine) Leftovers(ctx context.Context, out io.Writer) error {
+	lister, ok := e.Driver.(Lister)
+	if !ok {
+		return errors.New("this provider cannot list its machines")
+	}
+	owned, err := lister.List(ctx)
+	if err != nil {
+		return fmt.Errorf("list machines: %w", err)
+	}
+	if owned == nil {
+		owned = []Owned{}
+	}
+	slices.SortFunc(owned, func(a, b Owned) int {
+		return cmp.Or(strings.Compare(a.MachineID, b.MachineID), strings.Compare(a.ID, b.ID))
+	})
+	enc := json.NewEncoder(out)
+	enc.SetIndent("", "  ")
+	return enc.Encode(owned)
+}
+
+func (e *Engine) logf(format string, args ...any) {
+	if e.Logf != nil {
+		e.Logf(format, args...)
+	}
+}
+
+func (e *Engine) retryable(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if c, ok := e.Driver.(RetryClassifier); ok {
+		return c.Retryable(err)
+	}
+	return false
+}
+
+func (e *Engine) retry(ctx context.Context, fn func(ctx context.Context) error) error {
+	return Retry(ctx, RetrySpec{Attempts: 4, Backoff: e.Backoff, Retryable: e.retryable}, fn)
+}
+
+func (e *Engine) find(ctx context.Context) ([]Instance, error) {
+	var found []Instance
+	err := e.retry(ctx, func(ctx context.Context) error {
+		var err error
+		found, err = e.Driver.Find(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("look up machine %s: %w", e.MachineID, err)
+	}
+	slices.SortStableFunc(found, func(a, b Instance) int {
+		return cmp.Or(b.Created.Compare(a.Created), cmp.Compare(a.ID, b.ID))
+	})
+	return found, nil
+}
+
+func (e *Engine) live(ctx context.Context) ([]Instance, error) {
+	found, err := e.find(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return live(found), nil
+}
+
+func (e *Engine) createNew(ctx context.Context, timeout time.Duration) error {
 	tx := &Tx{folder: e.Folder, journal: Journal{Phase: PhaseCreating}}
 	if err := saveJournal(e.Folder, tx.journal); err != nil {
 		return err
 	}
-	createCtx, cancel := context.WithTimeout(ctx, timeouts.Create)
+	createCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	err = e.Driver.Create(createCtx, tx)
+	err := e.Driver.Create(createCtx, tx)
 	if err == nil && !e.NoWait {
-		err = e.waitRunning(createCtx, timeouts.Create)
+		err = e.waitFor(createCtx, "machine "+e.MachineID+" to run", timeout, firstRunning)
 	}
-	if err != nil {
-		if ctx.Err() == nil && errors.Is(createCtx.Err(), context.DeadlineExceeded) {
-			err = fmt.Errorf("timed out after %s: %w", timeouts.Create, err)
-		}
-		return e.rollback(ctx, tx, fmt.Errorf("create machine %s: %w", e.MachineID, err))
+	if err == nil {
+		tx.journal.Phase = PhaseReady
+		return saveJournal(e.Folder, tx.journal)
 	}
-	tx.journal.Phase = PhaseReady
-	return saveJournal(e.Folder, tx.journal)
+	if ctx.Err() == nil && errors.Is(createCtx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("timed out after %s: %w", timeout, err)
+	}
+	return e.rollback(ctx, tx, fmt.Errorf("create machine %s: %w", e.MachineID, err))
 }
 
 func (e *Engine) markReady(journal Journal, existing []Instance) error {
@@ -172,26 +235,48 @@ func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {
 }
 
 func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) error {
-	timeouts := e.Timeouts.withDefaults()
-	ctx, cancel := context.WithTimeout(ctx, timeouts.Delete)
+	timeout := e.Timeouts.withDefaults().Delete
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	targets := map[string]Instance{}
-	var order []string
-	for _, inst := range found {
-		targets[inst.ID] = inst
-		order = append(order, inst.ID)
-	}
-	for _, id := range journal.instanceIDs() {
-		if _, ok := targets[id]; !ok {
-			targets[id] = Instance{ID: id}
-			order = append(order, id)
-		}
+	errs := e.deleteInstances(ctx, removalTargets(found, journal))
+	kept := journal.others()
+	if len(errs) == 0 {
+		var resourceErrs []error
+		kept, resourceErrs = e.deleteResources(ctx, kept)
+		errs = append(errs, resourceErrs...)
 	}
 
+	if len(errs) == 0 && !e.NoWait {
+		if err := e.waitFor(
+			ctx,
+			"machine "+e.MachineID+" to be deleted",
+			timeout,
+			noneLeft,
+		); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) == 0 {
+		return removeJournal(e.Folder)
+	}
+	return errors.Join(append(errs, e.keepJournal(journal, kept))...)
+}
+
+func (e *Engine) keepJournal(journal Journal, kept []Resource) error {
+	left := Journal{Phase: journal.Phase, Resources: kept}
+	for _, id := range journal.instanceIDs() {
+		left.Resources = append(left.Resources, Resource{Kind: KindInstance, ID: id})
+	}
+	if journal.Phase == "" && len(left.Resources) == 0 {
+		return nil
+	}
+	return saveJournal(e.Folder, left)
+}
+
+func (e *Engine) deleteInstances(ctx context.Context, targets []Instance) []error {
 	var errs []error
-	for _, id := range order {
-		inst := targets[id]
+	for _, inst := range targets {
 		if inst.State == StateDeleting {
 			continue
 		}
@@ -201,11 +286,13 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 			errs = append(errs, fmt.Errorf("delete %s: %w", inst.ID, err))
 		}
 	}
+	return errs
+}
 
-	others := journal.others()
-	slices.Reverse(others)
+func (e *Engine) deleteResources(ctx context.Context, resources []Resource) ([]Resource, []error) {
 	var kept []Resource
-	for _, res := range others {
+	var errs []error
+	for _, res := range slices.Backward(resources) {
 		if len(errs) > 0 {
 			kept = append(kept, res)
 			continue
@@ -215,24 +302,8 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 			kept = append(kept, res)
 		}
 	}
-
-	if len(errs) == 0 && !e.NoWait {
-		if err := e.waitGone(ctx, timeouts.Delete); err != nil {
-			errs = append(errs, err)
-		}
-	}
-	if len(errs) > 0 {
-		slices.Reverse(kept)
-		left := Journal{Phase: journal.Phase, Resources: kept}
-		for _, id := range journal.instanceIDs() {
-			left.Resources = append(left.Resources, Resource{Kind: KindInstance, ID: id})
-		}
-		if journal.Phase != "" || len(left.Resources) > 0 {
-			errs = append(errs, saveJournal(e.Folder, left))
-		}
-		return errors.Join(errs...)
-	}
-	return removeJournal(e.Folder)
+	slices.Reverse(kept)
+	return kept, errs
 }
 
 func (e *Engine) deleteResource(ctx context.Context, res Resource) error {
@@ -248,35 +319,38 @@ func (e *Engine) deleteResource(ctx context.Context, res Resource) error {
 	return nil
 }
 
-func (e *Engine) Delete(ctx context.Context) error {
-	journal, journalErr := LoadJournal(e.Folder)
-	if journalErr != nil {
-		e.logf("ignoring unreadable machine state: %v", journalErr)
-		journal = Journal{}
-	}
-	found, err := e.find(ctx)
-	if err != nil {
-		return err
-	}
-	if len(found) == 0 && len(journal.Resources) == 0 {
-		e.logf("machine %s does not exist, nothing to delete", e.MachineID)
-		return removeJournal(e.Folder)
-	}
-	if err := e.remove(ctx, found, journal); err != nil {
-		return fmt.Errorf("delete machine %s: %w", e.MachineID, err)
-	}
-	return nil
+func (e *Engine) ensureRunning(ctx context.Context, timeout time.Duration) error {
+	requested := map[string]bool{}
+	return e.waitFor(ctx, "machine "+e.MachineID+" to run", timeout,
+		func(instances []Instance) (bool, error) {
+			if len(instances) == 0 {
+				return false, fmt.Errorf(
+					"machine %s disappeared while starting: %w",
+					e.MachineID,
+					ErrNotFound,
+				)
+			}
+			inst := instances[0]
+			if inst.State == StateRunning {
+				return true, nil
+			}
+			if inst.State != StateStopped || requested[inst.ID] {
+				return false, nil
+			}
+			e.logf("starting %s of machine %s", inst.ID, e.MachineID)
+			err := e.retry(
+				ctx,
+				func(ctx context.Context) error { return e.Driver.Start(ctx, inst) },
+			)
+			if err != nil {
+				return false, fmt.Errorf("start %s: %w", inst.ID, err)
+			}
+			requested[inst.ID] = true
+			return e.NoWait, nil
+		})
 }
 
-func (e *Engine) Stop(ctx context.Context) error {
-	timeouts := e.Timeouts.withDefaults()
-	instances, err := e.live(ctx)
-	if err != nil {
-		return err
-	}
-	if len(instances) == 0 {
-		return fmt.Errorf("stop machine %s: %w", e.MachineID, ErrNotFound)
-	}
+func (e *Engine) stopAll(ctx context.Context, instances []Instance) error {
 	var errs []error
 	for _, inst := range instances {
 		if inst.State != StateRunning && inst.State != StateStarting {
@@ -288,79 +362,23 @@ func (e *Engine) Stop(ctx context.Context) error {
 			errs = append(errs, fmt.Errorf("stop %s: %w", inst.ID, err))
 		}
 	}
-	if err := errors.Join(errs...); err != nil {
-		return err
-	}
-	if e.NoWait {
-		return nil
-	}
-	return e.waitFor(ctx, "machine "+e.MachineID+" to stop", timeouts.Stop,
-		func(instances []Instance) (bool, error) {
-			if len(instances) == 0 {
-				return false, fmt.Errorf("machine %s disappeared while stopping: %w", e.MachineID, ErrNotFound)
-			}
-			for _, inst := range instances {
-				if inst.State != StateStopped {
-					return false, nil
-				}
-			}
-			return true, nil
-		})
+	return errors.Join(errs...)
 }
 
-func (e *Engine) Start(ctx context.Context) error {
-	timeouts := e.Timeouts.withDefaults()
-	instances, err := e.live(ctx)
-	if err != nil {
-		return err
-	}
+func (e *Engine) allStopped(instances []Instance) (bool, error) {
 	if len(instances) == 0 {
-		return fmt.Errorf("start machine %s: %w", e.MachineID, ErrNotFound)
+		return false, fmt.Errorf(
+			"machine %s disappeared while stopping: %w",
+			e.MachineID,
+			ErrNotFound,
+		)
 	}
-	return e.ensureRunning(ctx, timeouts.Start)
-}
-
-func (e *Engine) ensureRunning(ctx context.Context, timeout time.Duration) error {
-	requested := map[string]bool{}
-	return e.waitFor(ctx, "machine "+e.MachineID+" to run", timeout,
-		func(instances []Instance) (bool, error) {
-			if len(instances) == 0 {
-				return false, fmt.Errorf("machine %s disappeared while starting: %w", e.MachineID, ErrNotFound)
-			}
-			inst := instances[0]
-			switch inst.State {
-			case StateRunning:
-				return true, nil
-			case StateStopped:
-				if requested[inst.ID] {
-					return false, nil
-				}
-				e.logf("starting %s of machine %s", inst.ID, e.MachineID)
-				err := e.retry(ctx, func(ctx context.Context) error { return e.Driver.Start(ctx, inst) })
-				if err != nil {
-					return false, fmt.Errorf("start %s: %w", inst.ID, err)
-				}
-				requested[inst.ID] = true
-				return e.NoWait, nil
-			case StateStarting, StateStopping, StateDeleting:
-				return false, nil
-			}
+	for _, inst := range instances {
+		if inst.State != StateStopped {
 			return false, nil
-		})
-}
-
-func (e *Engine) waitRunning(ctx context.Context, timeout time.Duration) error {
-	return e.waitFor(ctx, "machine "+e.MachineID+" to run", timeout,
-		func(instances []Instance) (bool, error) {
-			return len(instances) > 0 && instances[0].State == StateRunning, nil
-		})
-}
-
-func (e *Engine) waitGone(ctx context.Context, timeout time.Duration) error {
-	return e.waitFor(ctx, "machine "+e.MachineID+" to be deleted", timeout,
-		func(instances []Instance) (bool, error) {
-			return len(instances) == 0, nil
-		})
+		}
+	}
+	return true, nil
 }
 
 func (e *Engine) waitFor(
@@ -369,7 +387,8 @@ func (e *Engine) waitFor(
 	timeout time.Duration,
 	done func(instances []Instance) (bool, error),
 ) error {
-	return Wait(ctx, what, timeout, e.Backoff, func(ctx context.Context) (bool, error) {
+	spec := WaitSpec{What: what, Timeout: timeout, Backoff: e.Backoff}
+	return Wait(ctx, spec, func(ctx context.Context) (bool, error) {
 		instances, err := e.live(ctx)
 		if err != nil {
 			return false, err
@@ -378,22 +397,31 @@ func (e *Engine) waitFor(
 	})
 }
 
-func (e *Engine) Leftovers(ctx context.Context, out io.Writer) error {
-	lister, ok := e.Driver.(Lister)
-	if !ok {
-		return errors.New("this provider cannot list its machines")
+func live(found []Instance) []Instance {
+	var out []Instance
+	for _, inst := range found {
+		if inst.State != StateDeleting {
+			out = append(out, inst)
+		}
 	}
-	owned, err := lister.List(ctx)
-	if err != nil {
-		return fmt.Errorf("list machines: %w", err)
+	return out
+}
+
+func removalTargets(found []Instance, journal Journal) []Instance {
+	targets := slices.Clone(found)
+	for _, id := range journal.instanceIDs() {
+		known := slices.ContainsFunc(targets, func(inst Instance) bool { return inst.ID == id })
+		if !known {
+			targets = append(targets, Instance{ID: id})
+		}
 	}
-	if owned == nil {
-		owned = []Owned{}
-	}
-	slices.SortFunc(owned, func(a, b Owned) int {
-		return cmp.Or(strings.Compare(a.MachineID, b.MachineID), strings.Compare(a.ID, b.ID))
-	})
-	enc := json.NewEncoder(out)
-	enc.SetIndent("", "  ")
-	return enc.Encode(owned)
+	return targets
+}
+
+func firstRunning(instances []Instance) (bool, error) {
+	return len(instances) > 0 && instances[0].State == StateRunning, nil
+}
+
+func noneLeft(instances []Instance) (bool, error) {
+	return len(instances) == 0, nil
 }

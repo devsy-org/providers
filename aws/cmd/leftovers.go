@@ -12,7 +12,7 @@ func NewLeftoversCmd() *cobra.Command {
 		Use:    "leftovers",
 		Short:  "List every instance in this region that carries the Devsy tag",
 		Hidden: true,
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			awsProvider, err := aws.NewProvider(cobraCmd.Context(), false)
 			if err != nil {
 				return err

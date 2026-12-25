@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -98,7 +97,9 @@ func simulatorEndpoint(t *testing.T) string {
 	port := listener.Addr().(*net.TCPAddr).Port
 	require.NoError(t, listener.Close())
 
-	cmd := exec.Command(binary, "-H", "127.0.0.1", "-p", fmt.Sprint(port))
+	cmd := exec.Command( //nolint:gosec // the test operator chooses the simulator binary
+		binary, "-H", "127.0.0.1", "-p", fmt.Sprint(port),
+	)
 	cmd.Env = append(os.Environ(), "MOTO_IAM_LOAD_MANAGED_POLICIES=true")
 	require.NoError(t, cmd.Start())
 	t.Cleanup(func() {
@@ -106,15 +107,25 @@ func simulatorEndpoint(t *testing.T) string {
 		_ = cmd.Wait()
 	})
 	endpoint := fmt.Sprintf("http://127.0.0.1:%d", port)
-	err = machine.Wait(t.Context(), "moto to start", time.Minute, machine.Backoff{Initial: 100 * time.Millisecond},
+	spec := machine.WaitSpec{
+		What:    "moto to start",
+		Timeout: time.Minute,
+		Backoff: machine.Backoff{Initial: 100 * time.Millisecond},
+	}
+	err = machine.Wait(t.Context(), spec,
 		func(ctx context.Context) (bool, error) {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/moto-api/", nil)
+			req, err := http.NewRequestWithContext(
+				ctx,
+				http.MethodGet,
+				endpoint+"/moto-api/",
+				http.NoBody,
+			)
 			if err != nil {
 				return false, err
 			}
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				return false, nil
+			resp, doErr := http.DefaultClient.Do(req)
+			if doErr != nil {
+				return false, nil //nolint:nilerr // the server is not listening yet
 			}
 			return true, resp.Body.Close()
 		})
@@ -190,28 +201,39 @@ func (s *simulator) engine(t *testing.T, machineID, folder string) *machine.Engi
 func (s *simulator) billable(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	described, err := s.client.DescribeInstances(t.Context(), &ec2.DescribeInstancesInput{})
-	require.NoError(t, err)
-	for _, reservation := range described.Reservations {
-		for _, inst := range reservation.Instances {
-			switch inst.State.Name {
-			case types.InstanceStateNameTerminated, types.InstanceStateNameShuttingDown:
-			case types.InstanceStateNamePending, types.InstanceStateNameRunning,
-				types.InstanceStateNameStopping, types.InstanceStateNameStopped:
+	out = append(out, s.billableInstances(t)...)
+	pages := ec2.NewDescribeVolumesPaginator(s.client, &ec2.DescribeVolumesInput{
+		Filters: []types.Filter{{Name: aws.String("tag:Name"), Values: []string{"devsy-data-*"}}},
+	})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(t.Context())
+		require.NoError(t, err)
+		for _, volume := range page.Volumes {
+			out = append(out, aws.ToString(volume.VolumeId))
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (s *simulator) billableInstances(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	pages := ec2.NewDescribeInstancesPaginator(s.client, &ec2.DescribeInstancesInput{
+		Filters: []types.Filter{{
+			Name:   aws.String("instance-state-name"),
+			Values: []string{statePending, stateRunning, stateStopping, stateStopped},
+		}},
+	})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(t.Context())
+		require.NoError(t, err)
+		for _, reservation := range page.Reservations {
+			for _, inst := range reservation.Instances {
 				out = append(out, aws.ToString(inst.InstanceId))
 			}
 		}
 	}
-	volumes, err := s.client.DescribeVolumes(t.Context(), &ec2.DescribeVolumesInput{})
-	require.NoError(t, err)
-	for _, volume := range volumes.Volumes {
-		for _, tag := range volume.Tags {
-			if aws.ToString(tag.Key) == "Name" && strings.HasPrefix(aws.ToString(tag.Value), "devsy-data-") {
-				out = append(out, aws.ToString(volume.VolumeId))
-			}
-		}
-	}
-	slices.Sort(out)
 	return out
 }
 

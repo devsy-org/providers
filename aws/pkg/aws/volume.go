@@ -113,8 +113,11 @@ func attachDataVolume(
 
 func deleteVolume(ctx context.Context, awsCfg aws.Config, volumeID string) error {
 	svc := ec2.NewFromConfig(awsCfg)
-	deadline := 5 * time.Minute
-	return machine.Wait(ctx, "volume "+volumeID+" to be deleted", deadline, machine.Backoff{},
+	spec := machine.WaitSpec{
+		What:    "volume " + volumeID + " to be deleted",
+		Timeout: 5 * time.Minute,
+	}
+	return machine.Wait(ctx, spec,
 		func(ctx context.Context) (bool, error) {
 			_, err := svc.DeleteVolume(ctx, &ec2.DeleteVolumeInput{VolumeId: aws.String(volumeID)})
 			if err == nil {

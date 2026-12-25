@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -63,7 +64,10 @@ func describeInstances(
 		Name:   aws.String("instance-state-name"),
 		Values: anyState(),
 	})
-	paginator := ec2.NewDescribeInstancesPaginator(svc, &ec2.DescribeInstancesInput{Filters: filters})
+	paginator := ec2.NewDescribeInstancesPaginator(
+		svc,
+		&ec2.DescribeInstancesInput{Filters: filters},
+	)
 	var out []types.Instance
 	for paginator.HasMorePages() {
 		page, err := paginator.NextPage(ctx)
@@ -115,37 +119,6 @@ func (d *Driver) Stop(ctx context.Context, instance machine.Instance) error {
 	return Stop(ctx, d.Provider, instance.ID)
 }
 
-func (d *Driver) owned(ctx context.Context, instanceID string) (types.Instance, bool, error) {
-	svc := ec2.NewFromConfig(d.Provider.AwsConfig)
-	out, err := svc.DescribeInstances(ctx, &ec2.DescribeInstancesInput{
-		InstanceIds: []string{instanceID},
-	})
-	if err != nil {
-		if apiErrorCode(err) == "InvalidInstanceID.NotFound" {
-			return types.Instance{}, false, nil
-		}
-		return types.Instance{}, false, err
-	}
-	for _, reservation := range out.Reservations {
-		for _, inst := range reservation.Instances {
-			if inst.State == nil || inst.State.Name == types.InstanceStateNameTerminated {
-				return types.Instance{}, false, nil
-			}
-			for _, tag := range inst.Tags {
-				if aws.ToString(tag.Key) == tagKeyDevsy &&
-					aws.ToString(tag.Value) == d.Provider.Config.MachineID {
-					return inst, true, nil
-				}
-			}
-			return types.Instance{}, false, fmt.Errorf(
-				"instance %s is not tagged %s=%s, refusing to delete it",
-				instanceID, tagKeyDevsy, d.Provider.Config.MachineID,
-			)
-		}
-	}
-	return types.Instance{}, false, nil
-}
-
 func (d *Driver) Delete(ctx context.Context, instance machine.Instance) error {
 	inst, ok, err := d.owned(ctx, instance.ID)
 	if err != nil {
@@ -191,11 +164,48 @@ func (d *Driver) List(ctx context.Context) ([]machine.Owned, error) {
 	return out, nil
 }
 
+func (d *Driver) owned(ctx context.Context, instanceID string) (types.Instance, bool, error) {
+	svc := ec2.NewFromConfig(d.Provider.AwsConfig)
+	out, err := svc.DescribeInstances(ctx, &ec2.DescribeInstancesInput{
+		InstanceIds: []string{instanceID},
+	})
+	if apiErrorCode(err) == "InvalidInstanceID.NotFound" {
+		return types.Instance{}, false, nil
+	}
+	if err != nil {
+		return types.Instance{}, false, err
+	}
+	if len(out.Reservations) == 0 || len(out.Reservations[0].Instances) == 0 {
+		return types.Instance{}, false, nil
+	}
+	inst := out.Reservations[0].Instances[0]
+	if inst.State == nil || inst.State.Name == types.InstanceStateNameTerminated {
+		return types.Instance{}, false, nil
+	}
+	if !d.tagged(inst) {
+		return types.Instance{}, false, fmt.Errorf(
+			"instance %s is not tagged %s=%s, refusing to delete it",
+			instanceID, tagKeyDevsy, d.Provider.Config.MachineID,
+		)
+	}
+	return inst, true, nil
+}
+
+func (d *Driver) tagged(inst types.Instance) bool {
+	for _, tag := range inst.Tags {
+		if aws.ToString(tag.Key) == tagKeyDevsy &&
+			aws.ToString(tag.Value) == d.Provider.Config.MachineID {
+			return true
+		}
+	}
+	return false
+}
+
 var errNoRunningInstance = errors.New("no running instance found")
 
 func StopMachine(ctx context.Context, provider *AwsProvider) error {
 	engine := NewEngine(provider)
-	engine.NoWait = provider.Config.MachineFolder == ""
+	engine.NoWait = os.Getenv("MACHINE_FOLDER") == ""
 	err := engine.Stop(ctx)
 	if errors.Is(err, machine.ErrNotFound) {
 		return errNoRunningInstance
@@ -206,13 +216,17 @@ func StopMachine(ctx context.Context, provider *AwsProvider) error {
 func MachineStatus(ctx context.Context, provider *AwsProvider) (machine.Status, error) {
 	started := time.Now()
 	status, err := NewEngine(provider).Status(ctx)
-	log.Debugf("machine %s status is %s (%s)", provider.Config.MachineID, status, time.Since(started))
+	log.Debugf(
+		"machine %s status is %s (%s)",
+		provider.Config.MachineID,
+		status,
+		time.Since(started),
+	)
 	return status, err
 }
 
 func apiErrorCode(err error) string {
-	var apiErr smithy.APIError
-	if errors.As(err, &apiErr) {
+	if apiErr, ok := errors.AsType[smithy.APIError](err); ok {
 		return apiErr.ErrorCode()
 	}
 	return ""
