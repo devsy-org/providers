@@ -17,6 +17,8 @@ import (
 	awsConfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
+	"github.com/aws/aws-sdk-go-v2/service/route53"
+	r53types "github.com/aws/aws-sdk-go-v2/service/route53/types"
 	"github.com/aws/smithy-go"
 	"github.com/aws/smithy-go/middleware"
 	"github.com/devsy-org/providers/lib/machine"
@@ -180,8 +182,11 @@ func simulatorEndpoint(t *testing.T) string {
 type simulator struct {
 	faults *apiFaults
 	client *ec2.Client
+	dns    *route53.Client
+	zoneID string
 	ami    string
 	subnet string
+	vpc    string
 }
 
 func newSimulator(t *testing.T) *simulator {
@@ -223,6 +228,8 @@ func newSimulator(t *testing.T) *simulator {
 	require.NoError(t, err)
 	require.NotEmpty(t, subnets.Subnets)
 	sim.subnet = aws.ToString(subnets.Subnets[0].SubnetId)
+	sim.vpc = aws.ToString(subnets.Subnets[0].VpcId)
+	sim.dns = route53.NewFromConfig(cfg)
 	t.Setenv("AWS_AMI", sim.ami)
 	t.Setenv("AWS_SUBNET_ID", sim.subnet)
 	return sim
@@ -262,7 +269,50 @@ func (s *simulator) billable(t *testing.T) []string {
 			out = append(out, aws.ToString(volume.VolumeId))
 		}
 	}
+	out = append(out, s.dnsRecords(t)...)
 	slices.Sort(out)
+	return out
+}
+
+func (s *simulator) useRoute53(t *testing.T) {
+	t.Helper()
+	const zoneName = "devsy-conformance.internal"
+	zone, err := s.dns.CreateHostedZone(t.Context(), &route53.CreateHostedZoneInput{
+		Name:             aws.String(zoneName),
+		CallerReference:  aws.String(fmt.Sprint(time.Now().UnixNano())),
+		HostedZoneConfig: &r53types.HostedZoneConfig{PrivateZone: true},
+		VPC: &r53types.VPC{
+			VPCId:     aws.String(s.vpc),
+			VPCRegion: r53types.VPCRegionUsEast1,
+		},
+	})
+	require.NoError(t, err)
+	s.zoneID = aws.ToString(zone.HostedZone.Id)
+	t.Cleanup(func() {
+		_, _ = s.dns.DeleteHostedZone(
+			context.Background(),
+			&route53.DeleteHostedZoneInput{Id: aws.String(s.zoneID)},
+		)
+	})
+	t.Setenv("AWS_USE_ROUTE53", "true")
+	t.Setenv("AWS_ROUTE53_ZONE_NAME", zoneName)
+}
+
+func (s *simulator) dnsRecords(t *testing.T) []string {
+	t.Helper()
+	if s.zoneID == "" {
+		return nil
+	}
+	records, err := s.dns.ListResourceRecordSets(t.Context(), &route53.ListResourceRecordSetsInput{
+		HostedZoneId: aws.String(s.zoneID),
+	})
+	require.NoError(t, err)
+	var out []string
+	for _, record := range records.ResourceRecordSets {
+		if record.Type == r53types.RRTypeA {
+			out = append(out, "dns:"+aws.ToString(record.Name))
+		}
+	}
 	return out
 }
 
@@ -306,25 +356,35 @@ func (s *simulator) releasedInstance(t *testing.T, machineID string) {
 
 func TestConformanceAgainstSimulator(t *testing.T) {
 	sim := newSimulator(t)
-	machinetest.Conformance(t, machinetest.Harness{
-		Engine:    sim.engine,
-		Billable:  sim.billable,
-		Legacy:    sim.releasedInstance,
-		Duplicate: sim.releasedInstance,
+	machinetest.Conformance(t, sim.harness([]string{
+		"CreateVolume",
+		"RunInstances",
+		"AttachVolume",
+		"ModifyInstanceAttribute",
+	}))
+}
+
+func TestConformanceWithRoute53AgainstSimulator(t *testing.T) {
+	sim := newSimulator(t)
+	sim.useRoute53(t)
+	machinetest.Conformance(t, sim.harness([]string{"RunInstances", "ChangeResourceRecordSets"}))
+}
+
+func (s *simulator) harness(createSteps []string) machinetest.Harness {
+	return machinetest.Harness{
+		Engine:    s.engine,
+		Billable:  s.billable,
+		Legacy:    s.releasedInstance,
+		Duplicate: s.releasedInstance,
 		Faults: &machinetest.Faults{
-			CreateSteps: []string{
-				"CreateVolume",
-				"RunInstances",
-				"AttachVolume",
-				"ModifyInstanceAttribute",
-			},
+			CreateSteps: createSteps,
 			DeleteSteps: []string{"TerminateInstances", "DeleteVolume"},
 			FindStep:    "DescribeInstances",
-			Fail:        sim.faults.fail,
-			Interrupt:   sim.faults.interrupt,
-			LoseReply:   sim.faults.loseReply,
-			Clear:       sim.faults.clear,
+			Fail:        s.faults.fail,
+			Interrupt:   s.faults.interrupt,
+			LoseReply:   s.faults.loseReply,
+			Clear:       s.faults.clear,
 		},
 		Timeout: 30 * time.Second,
-	})
+	}
 }

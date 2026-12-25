@@ -2,7 +2,6 @@ package aws
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -228,57 +227,63 @@ func UpsertDevsyRoute53Record(
 	return nil
 }
 
-// DeleteDevsyRoute53Record deletes a Route53 A record for the devsy hostname in the specified zone.
 func DeleteDevsyRoute53Record(
 	ctx context.Context,
 	provider *AwsProvider,
 	zone route53Zone,
 	machine Machine,
 ) error {
-	ip := machine.PrivateIP
-	if !zone.private {
-		ip = machine.PublicIP
+	if machine.Hostname == "" {
+		return nil
 	}
-
 	r53client := route53.NewFromConfig(provider.AwsConfig)
-	if _, err := r53client.ChangeResourceRecordSets(ctx, &route53.ChangeResourceRecordSetsInput{
+	record, found, err := findRoute53Record(ctx, r53client, zone.id, machine.Hostname)
+	if err != nil {
+		return fmt.Errorf("look up A record %q in zone %q: %w", machine.Hostname, zone.id, err)
+	}
+	if !found {
+		log.Debugf(
+			"A record %q in zone %q does not exist, nothing to delete",
+			machine.Hostname,
+			zone.id,
+		)
+		return nil
+	}
+	_, err = r53client.ChangeResourceRecordSets(ctx, &route53.ChangeResourceRecordSetsInput{
 		HostedZoneId: aws.String(zone.id),
 		ChangeBatch: &r53types.ChangeBatch{
 			Changes: []r53types.Change{
-				{
-					Action: r53types.ChangeActionDelete,
-					ResourceRecordSet: &r53types.ResourceRecordSet{
-						Name: aws.String(machine.Hostname),
-						Type: r53types.RRTypeA,
-						ResourceRecords: []r53types.ResourceRecord{
-							{
-								Value: aws.String(ip),
-							},
-						},
-						TTL: aws.Int64(300),
-					},
-				},
+				{Action: r53types.ChangeActionDelete, ResourceRecordSet: record},
 			},
 		},
-	}); err != nil {
-		var recordNotFoundErr *r53types.InvalidChangeBatch
-		if errors.As(err, &recordNotFoundErr) {
-			log.Warnf(
-				"A record %q in zone %q with value %q not found, skipping deletion: %v",
-				machine.Hostname,
-				zone.id,
-				ip,
-				err,
-			)
-			return nil
-		}
-		return fmt.Errorf(
-			"delete A record %q in zone %q with value %q: %w",
-			machine.Hostname,
-			zone.id,
-			ip,
-			err,
-		)
+	})
+	if err != nil {
+		return fmt.Errorf("delete A record %q in zone %q: %w", machine.Hostname, zone.id, err)
 	}
 	return nil
+}
+
+func findRoute53Record(
+	ctx context.Context,
+	r53client *route53.Client,
+	zoneID, hostname string,
+) (*r53types.ResourceRecordSet, bool, error) {
+	out, err := r53client.ListResourceRecordSets(ctx, &route53.ListResourceRecordSetsInput{
+		HostedZoneId:    aws.String(zoneID),
+		StartRecordName: aws.String(hostname),
+		StartRecordType: r53types.RRTypeA,
+		MaxItems:        aws.Int32(1),
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	want := strings.ToLower(strings.TrimSuffix(hostname, "."))
+	for i := range out.ResourceRecordSets {
+		record := &out.ResourceRecordSets[i]
+		name := strings.ToLower(strings.TrimSuffix(aws.ToString(record.Name), "."))
+		if name == want && record.Type == r53types.RRTypeA {
+			return record, true, nil
+		}
+	}
+	return nil, false, nil
 }
