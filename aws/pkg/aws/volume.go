@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/machine"
 )
 
 // createDataVolume creates a standalone EBS volume so the volume ID is known
@@ -19,6 +20,7 @@ func createDataVolume(
 	awsCfg aws.Config,
 	providerAws *AwsProvider,
 	az string,
+	tx *machine.Tx,
 ) (string, error) {
 	cfg := providerAws.Config
 	input := &ec2.CreateVolumeInput{
@@ -48,16 +50,15 @@ func createDataVolume(
 		return "", fmt.Errorf("create data volume: %w", err)
 	}
 	volumeID := aws.ToString(vol.VolumeId)
+	if err := tx.Record(machine.Resource{Kind: kindVolume, ID: volumeID}); err != nil {
+		return "", err
+	}
 	log.Debugf("created data volume %s in %s", volumeID, az)
 
 	waiter := ec2.NewVolumeAvailableWaiter(svc)
 	if err := waiter.Wait(ctx, &ec2.DescribeVolumesInput{
 		VolumeIds: []string{volumeID},
 	}, 2*time.Minute); err != nil {
-		// Best-effort cleanup of the orphaned volume.
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
-		defer cancel()
-		_, _ = svc.DeleteVolume(cleanupCtx, &ec2.DeleteVolumeInput{VolumeId: aws.String(volumeID)})
 		return "", fmt.Errorf("wait for data volume %s: %w", volumeID, err)
 	}
 	return volumeID, nil
@@ -110,35 +111,21 @@ func attachDataVolume(
 	return nil
 }
 
-func deleteVolumeIfPresent(awsCfg aws.Config, volumeID string) {
-	if volumeID != "" {
-		deleteVolume(awsCfg, volumeID)
-	}
-}
-
-// deleteVolume is a best-effort cleanup helper. It uses a fresh context so
-// cleanup succeeds even when the caller's context is cancelled. If the volume
-// is still in-use (e.g. instance is terminating), it waits for it to become
-// available before deleting.
-func deleteVolume(awsCfg aws.Config, volumeID string) {
+func deleteVolume(ctx context.Context, awsCfg aws.Config, volumeID string) error {
 	svc := ec2.NewFromConfig(awsCfg)
-
-	waitCtx, cancelWait := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancelWait()
-	waiter := ec2.NewVolumeAvailableWaiter(svc)
-	if err := waiter.Wait(waitCtx, &ec2.DescribeVolumesInput{
-		VolumeIds: []string{volumeID},
-	}, 5*time.Minute); err != nil {
-		log.Warnf("failed to wait for volume %s to become available: %v", volumeID, err)
-	}
-
-	// Use a separate timeout so a slow detach wait cannot leave the delete with
-	// an already-expired context and leak the volume.
-	deleteCtx, cancelDelete := context.WithTimeout(context.Background(), 1*time.Minute)
-	defer cancelDelete()
-	if _, err := svc.DeleteVolume(deleteCtx, &ec2.DeleteVolumeInput{
-		VolumeId: aws.String(volumeID),
-	}); err != nil {
-		log.Warnf("failed to delete volume %s: %v", volumeID, err)
-	}
+	deadline := 5 * time.Minute
+	return machine.Wait(ctx, "volume "+volumeID+" to be deleted", deadline, machine.Backoff{},
+		func(ctx context.Context) (bool, error) {
+			_, err := svc.DeleteVolume(ctx, &ec2.DeleteVolumeInput{VolumeId: aws.String(volumeID)})
+			if err == nil {
+				return true, nil
+			}
+			switch apiErrorCode(err) {
+			case "InvalidVolume.NotFound":
+				return true, nil
+			case "VolumeInUse":
+				return false, nil
+			}
+			return false, fmt.Errorf("delete volume %s: %w", volumeID, err)
+		})
 }

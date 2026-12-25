@@ -99,6 +99,7 @@ func BuildRoot() *cobra.Command {
 	rootCmd.AddCommand(NewStopCmd())
 	rootCmd.AddCommand(NewStatusCmd())
 	rootCmd.AddCommand(NewDescribeCmd())
+	rootCmd.AddCommand(NewLeftoversCmd())
 
 	return rootCmd
 }

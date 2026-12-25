@@ -206,6 +206,10 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 	slices.Reverse(others)
 	var kept []Resource
 	for _, res := range others {
+		if len(errs) > 0 {
+			kept = append(kept, res)
+			continue
+		}
 		if err := e.deleteResource(ctx, res); err != nil {
 			errs = append(errs, err)
 			kept = append(kept, res)

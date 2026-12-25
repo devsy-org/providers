@@ -44,7 +44,7 @@ func NewStatusCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *StatusCmd) Run(ctx context.Context, providerAws *aws.AwsProvider) error {
-	status, err := aws.Status(ctx, providerAws, providerAws.Config.MachineID)
+	status, err := aws.MachineStatus(ctx, providerAws)
 	if err != nil {
 		return err
 	}

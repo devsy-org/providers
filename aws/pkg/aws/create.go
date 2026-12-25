@@ -10,29 +10,28 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/machine"
 )
 
-func Create(ctx context.Context, cfg aws.Config, providerAws *AwsProvider) (Machine, error) {
+func create(ctx context.Context, providerAws *AwsProvider, tx *machine.Tx) error {
+	cfg := providerAws.AwsConfig
 	opts := providerAws.Config
 	log.Debugf("creating instance: machine=%s type=%s ami=%s disk=%dGB",
 		opts.MachineID, opts.MachineType, opts.DiskImage, opts.DiskSizeGB)
 
 	subnet, err := GetSubnet(ctx, providerAws)
 	if err != nil {
-		return Machine{}, fmt.Errorf("determine subnet ID: %w", err)
+		return fmt.Errorf("determine subnet ID: %w", err)
 	}
 
-	dataVolumeID, err := precreateDataVolume(ctx, cfg, providerAws, subnet.availabilityZone)
+	dataVolumeID, err := precreateDataVolume(ctx, cfg, providerAws, subnet.availabilityZone, tx)
 	if err != nil {
-		return Machine{}, err
+		return err
 	}
-
-	cleanupVolume := func() { deleteVolumeIfPresent(cfg, dataVolumeID) }
 
 	instance, r53Zone, err := buildRunInstancesInput(ctx, providerAws, subnet)
 	if err != nil {
-		cleanupVolume()
-		return Machine{}, err
+		return err
 	}
 
 	svc := ec2.NewFromConfig(cfg)
@@ -40,34 +39,28 @@ func Create(ctx context.Context, cfg aws.Config, providerAws *AwsProvider) (Mach
 	log.Debugf("launching EC2 instance")
 	result, instanceID, err := runInstances(ctx, svc, instance, opts.MachineID)
 	if err != nil {
-		cleanupVolume()
-		return Machine{}, err
+		return err
+	}
+	if err := tx.Record(machine.Resource{Kind: machine.KindInstance, ID: instanceID}); err != nil {
+		return err
 	}
 	log.Debugf("EC2 instance launched: %s", instanceID)
 
-	terminate := func() {
-		terminateOnCleanup(providerAws, instanceID)
-		cleanupVolume()
-	}
-
 	if err := attachDataVolumeIfPresent(ctx, providerAws, instanceID, dataVolumeID); err != nil {
-		terminate()
-		return Machine{}, err
+		return err
+	}
+	if dataVolumeID != "" {
+		if err := tx.Forget(machine.Resource{Kind: kindVolume, ID: dataVolumeID}); err != nil {
+			return err
+		}
 	}
 
-	machine := NewMachineFromInstance(result.Instances[0])
-
-	resolvedIP, err := upsertRoute53ForInstance(ctx, providerAws, r53Zone, result.Instances[0])
-	if err != nil {
-		terminate()
-		return Machine{}, fmt.Errorf("create Route53 record: %w", err)
-	}
-	if resolvedIP != "" {
-		machine.PublicIP = resolvedIP
+	if _, err := upsertRoute53ForInstance(ctx, providerAws, r53Zone, result.Instances[0]); err != nil {
+		return fmt.Errorf("create Route53 record: %w", err)
 	}
 
-	log.Debugf("instance %s created", machine.InstanceID)
-	return machine, nil
+	log.Debugf("instance %s created", instanceID)
+	return nil
 }
 
 func runInstances(
@@ -98,11 +91,12 @@ func precreateDataVolume(
 	cfg aws.Config,
 	providerAws *AwsProvider,
 	az string,
+	tx *machine.Tx,
 ) (string, error) {
 	if !providerAws.Config.HasDataVolume() {
 		return "", nil
 	}
-	dataVolumeID, err := createDataVolume(ctx, cfg, providerAws, az)
+	dataVolumeID, err := createDataVolume(ctx, cfg, providerAws, az, tx)
 	if err != nil {
 		return "", err
 	}
