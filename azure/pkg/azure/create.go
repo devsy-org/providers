@@ -3,14 +3,18 @@ package azure
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"net/http"
 	"os"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/to"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v10"
 	"github.com/devsy-org/devsy/pkg/ssh"
 	"github.com/devsy-org/providers/azure/pkg/options"
+	"github.com/devsy-org/providers/lib/machine"
 )
 
 const adminUsername = "devsy"
@@ -135,6 +139,14 @@ func createNetworkSecurityGroup(
 		return nil, err
 	}
 	return &resp.SecurityGroup, nil
+}
+
+func refusedAsExisting(err error) error {
+	respErr, ok := errors.AsType[*azcore.ResponseError](err)
+	if ok && respErr.StatusCode == http.StatusPreconditionFailed {
+		return fmt.Errorf("%w: %w", machine.ErrExists, err)
+	}
+	return err
 }
 
 // normalizeCustomData ensures CustomData is base64 (reads + encodes if it's a path).
@@ -312,15 +324,15 @@ func createVirtualMachine(
 		azureProvider.Config.ResourceGroup,
 		azureProvider.Config.MachineID,
 		parameters,
-		nil,
+		&armcompute.VirtualMachinesClientBeginCreateOrUpdateOptions{IfNoneMatch: new("*")},
 	)
 	if err != nil {
-		return nil, err
+		return nil, refusedAsExisting(err)
 	}
 
 	resp, err := pollerResponse.PollUntilDone(ctx, nil)
 	if err != nil {
-		return nil, err
+		return nil, refusedAsExisting(err)
 	}
 
 	return &resp.VirtualMachine, nil

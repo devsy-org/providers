@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 )
 
 const (
+	tagAttempt     = "devsy-attempt"
 	machinePrefix  = "devsy-"
 	powerStateCode = "PowerState/"
 )
@@ -38,6 +40,7 @@ func NewEngine(provider *AzureProvider) *machine.Engine {
 		MachineID: provider.Config.MachineID,
 		Folder:    provider.Config.MachineFolder,
 		Logf:      log.Debugf,
+		Warnf:     log.Warnf,
 	}
 }
 
@@ -104,21 +107,61 @@ func requireID(id *string) (string, error) {
 	return *id, nil
 }
 
-func (a *armAPI) Machine(ctx context.Context) (PowerState, bool, error) {
+func (a *armAPI) Machine(ctx context.Context) (MachineInfo, bool, error) {
 	client, err := a.vms()
 	if err != nil {
-		return "", false, err
+		return MachineInfo{}, false, err
 	}
 	cfg := a.provider.Config
-	_, err = client.Get(ctx, cfg.ResourceGroup, cfg.MachineID, nil)
+	vm, err := client.Get(ctx, cfg.ResourceGroup, cfg.MachineID, nil)
 	if ok, err := found(err); !ok {
-		return "", false, err
+		return MachineInfo{}, false, err
 	}
 	view, err := client.InstanceView(ctx, cfg.ResourceGroup, cfg.MachineID, nil)
 	if ok, err := found(err); !ok {
-		return "", false, err
+		return MachineInfo{}, false, err
 	}
-	return powerState(view.Statuses), true, nil
+	return MachineInfo{State: powerState(view.Statuses), Attempt: markOf(vm.Tags)}, true, nil
+}
+
+func markOf(tags map[string]*string) string {
+	if value := tags[tagAttempt]; value != nil {
+		return *value
+	}
+	return ""
+}
+
+func markedProvider(provider *AzureProvider, attempt string) *AzureProvider {
+	if attempt == "" {
+		return provider
+	}
+	cfg := *provider.Config
+	cfg.Tags = maps.Clone(cfg.Tags)
+	if cfg.Tags == nil {
+		cfg.Tags = map[string]*string{}
+	}
+	cfg.Tags[tagAttempt] = &attempt
+	marked := *provider
+	marked.Config = &cfg
+	return &marked
+}
+
+func (a *armAPI) Mark(ctx context.Context, part string) (string, error) {
+	if part == PartDisk {
+		return "", nil
+	}
+	if part == PartSubnet {
+		part = PartVirtualNetwork
+	}
+	get, ok := a.getters()[part]
+	if !ok {
+		return "", fmt.Errorf("unknown part %q", part)
+	}
+	tags, err := get(ctx)
+	if isNotFound(err) {
+		return "", nil
+	}
+	return markOf(tags), err
 }
 
 func (a *armAPI) Start(ctx context.Context) error {
@@ -146,7 +189,8 @@ func (a *armAPI) Exists(ctx context.Context, part string) (bool, error) {
 	if !ok {
 		return false, fmt.Errorf("unknown part %q", part)
 	}
-	return found(get(ctx))
+	_, err := get(ctx)
+	return found(err)
 }
 
 func (a *armAPI) Delete(ctx context.Context, part string) error {
@@ -167,7 +211,8 @@ func (a *armAPI) Delete(ctx context.Context, part string) error {
 	return a.deleteNetworkPart(ctx, part)
 }
 
-func (a *armAPI) Create(ctx context.Context, part string) error {
+func (a *armAPI) Create(ctx context.Context, part, attempt string) error {
+	a.provider = markedProvider(a.provider, attempt)
 	steps := map[string]func(context.Context) error{
 		PartVirtualNetwork: a.createNetwork,
 		PartSubnet:         a.createSubnet,
@@ -311,52 +356,56 @@ func (a *armAPI) assignRole(ctx context.Context) error {
 	return assignVMSelfContributorRole(ctx, a.provider)
 }
 
-func (a *armAPI) getters() map[string]func(context.Context) error {
+func (a *armAPI) getters() map[string]func(context.Context) (map[string]*string, error) {
 	p := a.provider
 	group, name := p.Config.ResourceGroup, p.Config.MachineID
 	sub, cred, opts := p.Config.SubscriptionID, p.Cred, p.ClientOptions
-	return map[string]func(context.Context) error{
-		PartVirtualNetwork: func(ctx context.Context) error {
+	return map[string]func(context.Context) (map[string]*string, error){
+		PartVirtualNetwork: func(ctx context.Context) (map[string]*string, error) {
 			c, err := armnetwork.NewVirtualNetworksClient(sub, cred, opts)
-			if err == nil {
-				_, err = c.Get(ctx, group, name+"-vnet", nil)
+			if err != nil {
+				return nil, err
 			}
-			return err
+			res, err := c.Get(ctx, group, name+"-vnet", nil)
+			return res.Tags, err
 		},
-		PartSubnet: func(ctx context.Context) error {
+		PartSubnet: func(ctx context.Context) (map[string]*string, error) {
 			c, err := armnetwork.NewSubnetsClient(sub, cred, opts)
 			if err == nil {
 				_, err = c.Get(ctx, group, name+"-vnet", name+"-subnet", nil)
 			}
-			return err
+			return nil, err
 		},
-		PartPublicIP: func(ctx context.Context) error {
+		PartPublicIP: func(ctx context.Context) (map[string]*string, error) {
 			c, err := armnetwork.NewPublicIPAddressesClient(sub, cred, opts)
-			if err == nil {
-				_, err = c.Get(ctx, group, name+"-public-ip", nil)
+			if err != nil {
+				return nil, err
 			}
-			return err
+			res, err := c.Get(ctx, group, name+"-public-ip", nil)
+			return res.Tags, err
 		},
-		PartSecurityGroup: func(ctx context.Context) error {
+		PartSecurityGroup: func(ctx context.Context) (map[string]*string, error) {
 			c, err := armnetwork.NewSecurityGroupsClient(sub, cred, opts)
-			if err == nil {
-				_, err = c.Get(ctx, group, name+"-nsg", nil)
+			if err != nil {
+				return nil, err
 			}
-			return err
+			res, err := c.Get(ctx, group, name+"-nsg", nil)
+			return res.Tags, err
 		},
-		PartInterface: func(ctx context.Context) error {
+		PartInterface: func(ctx context.Context) (map[string]*string, error) {
 			c, err := armnetwork.NewInterfacesClient(sub, cred, opts)
-			if err == nil {
-				_, err = c.Get(ctx, group, name+"-nic", nil)
+			if err != nil {
+				return nil, err
 			}
-			return err
+			res, err := c.Get(ctx, group, name+"-nic", nil)
+			return res.Tags, err
 		},
-		PartDisk: func(ctx context.Context) error {
+		PartDisk: func(ctx context.Context) (map[string]*string, error) {
 			c, err := armcompute.NewDisksClient(sub, cred, opts)
 			if err == nil {
 				_, err = c.Get(ctx, group, name+"-disk", nil)
 			}
-			return err
+			return nil, err
 		},
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 type fakeMachine struct {
 	parts  map[string]bool
+	marks  map[string]string
 	state  PowerState
 	settle int
 }
@@ -77,19 +78,36 @@ type fakeAPI struct {
 	name  string
 }
 
-func (a fakeAPI) Machine(ctx context.Context) (PowerState, bool, error) {
+func (a fakeAPI) Mark(ctx context.Context, part string) (string, error) {
+	c := a.cloud
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.step(ctx, "mark:"+part); err != nil {
+		return "", err
+	}
+	if part == PartSubnet {
+		part = PartVirtualNetwork
+	}
+	m := c.machines[a.name]
+	if m == nil || !m.parts[part] {
+		return "", nil
+	}
+	return m.marks[part], nil
+}
+
+func (a fakeAPI) Machine(ctx context.Context) (MachineInfo, bool, error) {
 	c := a.cloud
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if err := c.step(ctx, "get:"+PartMachine); err != nil {
-		return "", false, err
+		return MachineInfo{}, false, err
 	}
 	m := c.machines[a.name]
 	if m == nil || !m.parts[PartMachine] {
-		return "", false, nil
+		return MachineInfo{}, false, nil
 	}
 	m.tick()
-	return m.state, true, nil
+	return MachineInfo{State: m.state, Attempt: m.marks[PartMachine]}, true, nil
 }
 
 func (a fakeAPI) Machines(context.Context) ([]string, error) {
@@ -116,7 +134,7 @@ func (a fakeAPI) Exists(ctx context.Context, part string) (bool, error) {
 	return m != nil && m.parts[part], nil
 }
 
-func (a fakeAPI) Create(ctx context.Context, part string) error {
+func (a fakeAPI) Create(ctx context.Context, part, attempt string) error {
 	c := a.cloud
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -125,13 +143,14 @@ func (a fakeAPI) Create(ctx context.Context, part string) error {
 	}
 	m := c.machines[a.name]
 	if m == nil {
-		m = &fakeMachine{parts: map[string]bool{}}
+		m = &fakeMachine{parts: map[string]bool{}, marks: map[string]string{}}
 		c.machines[a.name] = m
 	}
-	for _, needed := range requirements()[part] {
-		if !m.parts[needed] {
-			return fmt.Errorf("%s needs %s, which does not exist", part, needed)
-		}
+	if err := m.accepts(part); err != nil {
+		return err
+	}
+	if part != PartVirtualNetwork || !m.parts[part] {
+		m.marks[part] = attempt
 	}
 	m.parts[part] = true
 	if part == PartMachine {
@@ -139,6 +158,18 @@ func (a fakeAPI) Create(ctx context.Context, part string) error {
 		m.state, m.settle = PowerTransitional, 2
 	}
 	return c.after("create:" + part)
+}
+
+func (m *fakeMachine) accepts(part string) error {
+	for _, needed := range requirements()[part] {
+		if !m.parts[needed] {
+			return fmt.Errorf("%s needs %s, which does not exist", part, needed)
+		}
+	}
+	if part == PartMachine && m.parts[PartMachine] {
+		return fmt.Errorf("%w: %s", machine.ErrExists, part)
+	}
+	return nil
 }
 
 func (a fakeAPI) Delete(ctx context.Context, part string) error {
@@ -190,7 +221,9 @@ func (a fakeAPI) power(ctx context.Context, step string, state PowerState) error
 func (c *fakeCloud) step(ctx context.Context, name string) error {
 	if hook := c.hooks[name]; hook != nil {
 		delete(c.hooks, name)
+		c.mu.Unlock()
 		hook()
+		c.mu.Lock()
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -250,7 +283,7 @@ func TestConformanceAgainstFakeCloud(t *testing.T) {
 			PartInterface, PartMachine, PartRole,
 		}
 		for _, part := range order {
-			if err := api.Create(t.Context(), part); err != nil {
+			if err := api.Create(t.Context(), part, ""); err != nil {
 				t.Fatal(err)
 			}
 		}

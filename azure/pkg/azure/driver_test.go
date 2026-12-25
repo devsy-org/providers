@@ -21,7 +21,7 @@ func TestDeleteWithAResourceThatWasAlreadyThere(t *testing.T) {
 		t.Run(part, func(t *testing.T) {
 			cloud := newFakeCloud()
 			engine, api := testEngine(cloud, t.TempDir())
-			if err := api.Create(t.Context(), part); err != nil {
+			if err := api.Create(t.Context(), part, ""); err != nil {
 				t.Fatal(err)
 			}
 			if err := engine.Create(t.Context()); err != nil {
