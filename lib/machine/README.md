@@ -1,0 +1,25 @@
+# machine
+
+The lifecycle engine shared by machine providers. A provider implements `Driver` for its cloud and the engine decides the rest: what a second create does, what delete removes, how long to wait, and how to clean up when a create fails or is interrupted.
+
+## Rules
+
+- `create` looks first. An existing machine is reused and started if needed. A new one is recorded step by step in `MACHINE_FOLDER/engine-state.json`; on failure, timeout or a signal, everything recorded is removed again.
+- `delete` removes every instance `Find` returns for the machine, every recorded resource, and anything `Strays` reports. Nothing found is success.
+- `stop` and `start` succeed when the machine is already in that state and fail when there is no machine.
+- `status` is the newest instance that is not being deleted. A failed lookup is an error, never `NotFound`.
+- The engine deletes only what `Find` returned for this machine or what its own state file recorded.
+
+## Writing a driver
+
+Implement `Find`, `Create`, `Start`, `Stop` and `Delete`. In `Create`, call `tx.Record` as soon as the cloud confirms each resource. Add `DeleteResource` for resources that are not instances, `Strays` for resources that can exist without an instance, and `List` to report every machine that carries the provider's marker. `aws/pkg/aws/driver.go` is the reference.
+
+Run the provider's commands through `machine.Shell` so signals and exit codes behave the same everywhere.
+
+## Testing a driver
+
+`machinetest.Conformance` runs the lifecycle checks against a simulator. The harness supplies an engine, a list of everything billable in the simulator, and optional fault injection. `machinetest.CommandConformance` checks stdin, stdout, stderr and the exit code of `command`. `machinetest.Cloud` is an in-memory cloud used by the engine's own tests.
+
+```sh
+go test -race ./...
+```
