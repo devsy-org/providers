@@ -32,7 +32,7 @@ func NewStatusCmd() *cobra.Command {
 // Run runs the command logic.
 func (cmd *StatusCmd) Run(ctx context.Context, opts *options.Options) error {
 	return withGCloudClient(ctx, opts, func(ctx context.Context, c *gcloud.Client) error {
-		status, err := c.Status(ctx, opts.MachineID)
+		status, err := newEngine(c, opts).Status(ctx)
 		if err != nil {
 			return err
 		}

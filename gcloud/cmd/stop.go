@@ -51,7 +51,9 @@ func (cmd *StopCmd) Run(ctx context.Context, options *options.Options) error {
 	}
 	defer func() { _ = client.Close() }()
 
-	return client.Stop(ctx, options.MachineID, true)
+	engine := newEngine(client, options)
+	engine.NoWait = os.Getenv("MACHINE_FOLDER") == ""
+	return engine.Stop(ctx)
 }
 
 func rawStop(ctx context.Context, options *options.Options) error {
