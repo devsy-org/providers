@@ -128,8 +128,10 @@ func (r *Release) location(goos, arch, file string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("parse PROJECT_ROOT: %w", err)
 		}
-		base.Path = path.Join(append([]string{"/", base.Path}, elements...)...)
-		base.RawPath = ""
+		base.RawPath = path.Join(append([]string{"/", base.EscapedPath()}, elements...)...)
+		if base.Path, err = url.PathUnescape(base.RawPath); err != nil {
+			return "", fmt.Errorf("parse PROJECT_ROOT path: %w", err)
+		}
 		return base.String(), nil
 	}
 	root, err := filepath.Abs(r.Root)

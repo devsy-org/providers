@@ -23,13 +23,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: lib/ci/go.mod
+          cache: false
       - name: Check the provider index
-        run: scripts/check-index.sh
+        run: go run -C lib/ci . check-index
       - id: changed
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          providers="$(scripts/changed.sh "$BASE")"
+          providers="$(go run -C lib/ci . changed "$BASE")"
           echo "providers=$providers" >>"$GITHUB_OUTPUT"
           echo "generic=$(jq -c '. - ["docker-sandbox", "microsandbox"]' <<<"$providers")" >>"$GITHUB_OUTPUT"
 
@@ -98,7 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [machine, spec]
+        module: [ci, machine, spec]
     runs-on: ubuntu-latest
     defaults:
       run:
