@@ -16,7 +16,7 @@ func NewStartCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
 		Short: "Start an instance",
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			azureProvider, err := azure.NewProvider()
 			if err != nil {
 				return err
@@ -29,5 +29,5 @@ func NewStartCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *StartCmd) Run(ctx context.Context, providerAzure *azure.AzureProvider) error {
-	return azure.Start(ctx, providerAzure)
+	return azure.NewEngine(providerAzure).Start(ctx)
 }
