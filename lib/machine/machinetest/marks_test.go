@@ -25,3 +25,19 @@ func TestAnUnmarkedLeftoverOfAnInterruptedCreateIsNotCleanedUp(t *testing.T) {
 		t.Fatal("create removed a machine without a mark")
 	}
 }
+
+func TestCleanupWithBothItsOwnAndAnotherMachinePresent(t *testing.T) {
+	cloud := NewCloud()
+	var theirs string
+	cloud.OnStep(StepAttachVolume, func() {
+		theirs = cloud.AddInstance("one", machine.StateRunning)
+		cloud.Fail(StepAttachVolume)
+	})
+	engine := &machine.Engine{Driver: cloud.Driver("one"), MachineID: "one", Folder: t.TempDir()}
+	if err := engine.Create(t.Context()); err == nil {
+		t.Fatal("create succeeded although the attach failed")
+	}
+	if left := cloud.Billable(); !slices.Equal(left, []string{theirs}) {
+		t.Fatalf("left %v, want only the other machine %s", left, theirs)
+	}
+}

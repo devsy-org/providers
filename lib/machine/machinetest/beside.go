@@ -26,6 +26,9 @@ func createBesideAnother(r *run, step string) {
 	if err := r.engine().Create(ctx); err == nil {
 		r.t.Fatalf("create succeeded although %s failed", step)
 	}
+	if step == r.h.Faults.CreateSteps[0] && len(theirs) == 0 {
+		r.t.Fatal("the other computer made nothing, so this case checked nothing")
+	}
 	r.stillThere("the failed create", theirs)
 	r.must("delete", r.engine().Delete(r.ctx()))
 	r.stillThere("delete", theirs)
