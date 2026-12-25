@@ -57,11 +57,8 @@ func (e *Engine) Create(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if journal.Phase == PhaseCreating && e.canTellApart(journal) {
-		found, err = e.removeEarlier(ctx, found, journal)
-		if err != nil {
-			return err
-		}
+	if found, err = e.removeEarlier(ctx, found, journal); err != nil {
+		return err
 	}
 	if existing := live(found); len(existing) > 0 {
 		if !journal.knows(existing[0].ID) {
@@ -149,6 +146,13 @@ func (e *Engine) Leftovers(ctx context.Context, out io.Writer) error {
 	return enc.Encode(owned)
 }
 
+func (e *Engine) markForCreate() (string, error) {
+	if _, marks := e.Driver.(Marker); !marks {
+		return "", nil
+	}
+	return newAttempt()
+}
+
 func (e *Engine) forget(journal Journal) error {
 	if journal.Attempt == "" {
 		return removeJournal(e.Folder)
@@ -166,6 +170,9 @@ func (e *Engine) removeEarlier(
 	found []Instance,
 	journal Journal,
 ) ([]Instance, error) {
+	if journal.Phase != PhaseCreating || !e.canTellApart(journal) {
+		return found, nil
+	}
 	e.logf("removing what an earlier failed create of %s left behind", e.MachineID)
 	others, err := e.remove(ctx, found, journal)
 	if err != nil {
@@ -233,10 +240,8 @@ func (e *Engine) createNew(ctx context.Context, timeout time.Duration) error {
 		return err
 	}
 	journal := Journal{Phase: PhaseCreating, Keep: existing}
-	if _, marks := e.Driver.(Marker); marks {
-		if journal.Attempt, err = newAttempt(); err != nil {
-			return err
-		}
+	if journal.Attempt, err = e.markForCreate(); err != nil {
+		return err
 	}
 	tx := &Tx{folder: e.Folder, journal: journal}
 	if err := saveJournal(e.Folder, tx.journal); err != nil {
