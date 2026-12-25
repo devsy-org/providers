@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/devsy-org/providers/lib/machine"
 	"github.com/stretchr/testify/require"
 )
@@ -92,6 +93,26 @@ func requireReleasedLifecycle(t *testing.T, sim *simulator, name, folder string)
 	requireStatus(machine.StatusStopped)
 	require.NoError(t, engine().Start(t.Context()))
 	requireStatus(machine.StatusRunning)
-	require.NoError(t, engine().Delete(t.Context()))
+	deleteReleasedMachine(t, engine, provider)
 	requireStatus(machine.StatusNotFound)
+}
+
+func deleteReleasedMachine(t *testing.T, engine func() *machine.Engine, provider *AwsProvider) {
+	t.Helper()
+	found, err := (&Driver{Provider: provider}).Find(t.Context())
+	require.NoError(t, err)
+	err = engine().Delete(t.Context())
+	if len(found) == 1 {
+		require.NoError(t, err)
+		return
+	}
+	require.ErrorIs(t, err, machine.ErrAmbiguous)
+	svc := ec2.NewFromConfig(provider.AwsConfig)
+	for _, extra := range found[1:] {
+		_, err = svc.TerminateInstances(t.Context(), &ec2.TerminateInstancesInput{
+			InstanceIds: []string{extra.ID},
+		})
+		require.NoError(t, err)
+	}
+	require.NoError(t, engine().Delete(t.Context()))
 }
