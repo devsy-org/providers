@@ -411,7 +411,8 @@ func TestManifestSelectsTheRuntimePathForEveryProfile(t *testing.T) {
 	} {
 		command := exec.CommandContext(context.Background(), "sh")
 		command.Stdin = bytes.NewReader(match[1])
-		command.Env = append(os.Environ(), "HARVESTER_CONTAINER_RUNTIME=", "HARVESTER_CLOUD_INIT_PROFILE="+profile)
+		command.Env = append(os.Environ(),
+			"HARVESTER_CONTAINER_RUNTIME=", "HARVESTER_CLOUD_INIT_PROFILE="+profile)
 		got, err := command.Output()
 		if err != nil || string(got) != want {
 			t.Errorf("profile %q runtime path = %q, %v, want %q", profile, got, err, want)
