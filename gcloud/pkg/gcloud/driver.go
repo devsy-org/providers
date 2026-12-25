@@ -19,6 +19,7 @@ import (
 const (
 	machinePrefix   = "devsy-"
 	statusSuspended = "SUSPENDED"
+	labelAttempt    = "devsy-attempt"
 )
 
 type Driver struct {
@@ -30,7 +31,10 @@ type Driver struct {
 var (
 	_ machine.Driver = (*Driver)(nil)
 	_ machine.Lister = (*Driver)(nil)
+	_ machine.Marker = (*Driver)(nil)
 )
+
+func (d *Driver) MarksAttempts() {}
 
 func NewEngine(driver *Driver, folder string) *machine.Engine {
 	return &machine.Engine{
@@ -38,6 +42,7 @@ func NewEngine(driver *Driver, folder string) *machine.Engine {
 		MachineID: driver.Name,
 		Folder:    folder,
 		Logf:      log.Debugf,
+		Warnf:     log.Warnf,
 	}
 }
 
@@ -73,6 +78,7 @@ func (d *Driver) Find(ctx context.Context) ([]machine.Instance, error) {
 		ID:      instanceID(instance),
 		State:   instanceState(instance.GetStatus()),
 		Created: created,
+		Attempt: instance.GetLabels()[labelAttempt],
 	}}, nil
 }
 
@@ -80,6 +86,12 @@ func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
 	instance, err := d.Build()
 	if err != nil {
 		return err
+	}
+	if attempt := tx.Attempt(); attempt != "" {
+		if instance.Labels == nil {
+			instance.Labels = map[string]string{}
+		}
+		instance.Labels[labelAttempt] = attempt
 	}
 	operation, err := d.Client.Insert(ctx, instance)
 	if isConflict(err) {
@@ -122,6 +134,9 @@ func (d *Driver) Delete(ctx context.Context, instance machine.Instance) error {
 	}
 	if found == nil || instanceID(found) != instance.ID {
 		return nil
+	}
+	if instance.Attempt != "" && found.GetLabels()[labelAttempt] != instance.Attempt {
+		return fmt.Errorf("instance %s: %w", instance.ID, machine.ErrNotMine)
 	}
 	err = d.Client.Delete(ctx, d.Name)
 	if isNotFound(err) {
