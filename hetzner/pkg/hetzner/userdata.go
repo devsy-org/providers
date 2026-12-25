@@ -24,6 +24,8 @@ mountpoint -q "$home" || mount "$home"
 
 command -v docker >/dev/null 2>&1 || curl -fsSL https://get.docker.com | sh
 
+order="x-systemd.requires-mounts-for=$home,x-systemd.before=containerd.service"
+order="$order,x-systemd.before=docker.service"
 systemctl stop docker.socket docker containerd 2>/dev/null || true
 for pair in ".docker-daemon:/var/lib/docker" ".containerd:/var/lib/containerd"; do
     kept="$home/${pair%%:*}"
@@ -35,7 +37,7 @@ for pair in ".docker-daemon:/var/lib/docker" ".containerd:/var/lib/containerd"; 
         mv "$kept.partial" "$kept"
     fi
     grep -q " $used " /etc/fstab ||
-        echo "$kept $used none bind,nofail,x-systemd.requires-mounts-for=$home 0 0" >>/etc/fstab
+        echo "$kept $used none bind,nofail,$order 0 0" >>/etc/fstab
     [ "$used" -ef "$kept" ] || mount --bind "$kept" "$used"
 done
 systemctl start containerd docker
