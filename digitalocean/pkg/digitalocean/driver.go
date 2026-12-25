@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -146,30 +147,31 @@ func (d *Driver) deleteVolume(ctx context.Context, volume *godo.Volume) error {
 			return fmt.Errorf("detach volume: %w", err)
 		}
 	}
-	spec := machine.WaitSpec{
-		What:    "volume " + volume.ID + " to detach",
-		Timeout: 3 * time.Minute,
-		Backoff: d.Backoff,
-	}
-	err := machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
-		volumes, err := d.API.Volumes(ctx, d.Name)
-		if err != nil {
-			return false, err
-		}
-		for i := range volumes {
-			if volumes[i].ID == volume.ID && len(volumes[i].DropletIDs) > 0 {
-				return false, nil
-			}
-		}
-		return true, nil
-	})
-	if err != nil {
+	if err := d.waitDetached(ctx, volume.ID); err != nil {
 		return err
 	}
 	if err := d.API.DeleteVolume(ctx, volume.ID); err != nil && !IsNotFound(err) {
 		return fmt.Errorf("delete volume: %w", err)
 	}
 	return nil
+}
+
+func (d *Driver) waitDetached(ctx context.Context, volumeID string) error {
+	spec := machine.WaitSpec{
+		What:    "volume " + volumeID + " to detach",
+		Timeout: 3 * time.Minute,
+		Backoff: d.Backoff,
+	}
+	return machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
+		volumes, err := d.API.Volumes(ctx, d.Name)
+		if err != nil {
+			return false, err
+		}
+		attached := slices.ContainsFunc(volumes, func(v godo.Volume) bool {
+			return v.ID == volumeID && len(v.DropletIDs) > 0
+		})
+		return !attached, nil
+	})
 }
 
 type notFounder interface{ NotFound() bool }

@@ -38,54 +38,6 @@ func newFakeAPI() *fakeAPI {
 	return &fakeAPI{failed: map[string]int{}, lost: map[string]int{}, hooks: map[string]func(){}}
 }
 
-func (f *fakeAPI) fail(step string) { f.locked(func() { f.failed[step]++ }) }
-
-func (f *fakeAPI) loseReply(step string) { f.locked(func() { f.lost[step]++ }) }
-
-func (f *fakeAPI) interrupt(
-	step string,
-	cancel func(),
-) {
-	f.locked(func() { f.hooks[step] = cancel })
-}
-
-func (f *fakeAPI) clear() {
-	f.locked(func() {
-		clear(f.failed)
-		clear(f.lost)
-		clear(f.hooks)
-	})
-}
-
-func (f *fakeAPI) locked(fn func()) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	fn()
-}
-
-func (f *fakeAPI) step(ctx context.Context, name string) error {
-	if hook := f.hooks[name]; hook != nil {
-		delete(f.hooks, name)
-		hook()
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if f.failed[name] > 0 {
-		f.failed[name]--
-		return fmt.Errorf("%s: %w", name, machinetest.ErrInjected)
-	}
-	return nil
-}
-
-func (f *fakeAPI) after(name string) error {
-	if f.lost[name] > 0 {
-		f.lost[name]--
-		return fmt.Errorf("%s: reply lost: %w", name, machinetest.ErrInjected)
-	}
-	return nil
-}
-
 func (f *fakeAPI) Droplets(ctx context.Context, name string) ([]godo.Droplet, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -114,10 +66,8 @@ func (f *fakeAPI) CreateDroplet(ctx context.Context, req *godo.DropletCreateRequ
 		return err
 	}
 	f.seq++
-	droplet := &fakeDroplet{
-		Droplet: godo.Droplet{ID: f.seq, Name: req.Name, Status: "new"},
-		settle:  2,
-	}
+	droplet := &fakeDroplet{settle: 2}
+	droplet.ID, droplet.Name, droplet.Status = f.seq, req.Name, "new"
 	f.droplets = append(f.droplets, droplet)
 	for _, attach := range req.Volumes {
 		for _, volume := range f.volumes {
@@ -221,6 +171,54 @@ func (f *fakeAPI) DeleteVolume(ctx context.Context, id string) error {
 	f.volumes = slices.DeleteFunc(f.volumes, func(v *godo.Volume) bool { return v.ID == id })
 	if len(f.volumes) == before {
 		return missingError{what: "volume"}
+	}
+	return nil
+}
+
+func (f *fakeAPI) fail(step string) { f.locked(func() { f.failed[step]++ }) }
+
+func (f *fakeAPI) loseReply(step string) { f.locked(func() { f.lost[step]++ }) }
+
+func (f *fakeAPI) interrupt(
+	step string,
+	cancel func(),
+) {
+	f.locked(func() { f.hooks[step] = cancel })
+}
+
+func (f *fakeAPI) clear() {
+	f.locked(func() {
+		clear(f.failed)
+		clear(f.lost)
+		clear(f.hooks)
+	})
+}
+
+func (f *fakeAPI) locked(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	fn()
+}
+
+func (f *fakeAPI) step(ctx context.Context, name string) error {
+	if hook := f.hooks[name]; hook != nil {
+		delete(f.hooks, name)
+		hook()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if f.failed[name] > 0 {
+		f.failed[name]--
+		return fmt.Errorf("%s: %w", name, machinetest.ErrInjected)
+	}
+	return nil
+}
+
+func (f *fakeAPI) after(name string) error {
+	if f.lost[name] > 0 {
+		f.lost[name]--
+		return fmt.Errorf("%s: reply lost: %w", name, machinetest.ErrInjected)
 	}
 	return nil
 }
