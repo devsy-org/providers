@@ -5,8 +5,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-
-	"github.com/Azure/azure-sdk-for-go/sdk/azcore/to"
 )
 
 var (
@@ -155,7 +153,7 @@ func parseTags(tagsEnv string) (map[string]*string, error) {
 		if !ok {
 			return tags, fmt.Errorf("malformed tag, expected format tagName=tagValue: %s", tag)
 		}
-		tags[key] = to.Ptr(value)
+		tags[key] = new(value)
 	}
 
 	return tags, nil

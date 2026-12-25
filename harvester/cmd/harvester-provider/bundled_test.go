@@ -198,7 +198,7 @@ func TestBundledManifestFitsKubeVirtInlineLimit(t *testing.T) {
 func TestBundledRejectsOversizedCompressedKeyBeforeProvisioning(t *testing.T) {
 	// Deterministic public test noise, not credentials. A repeated string would compress.
 	var comment strings.Builder
-	for n := 0; n < 150; n++ {
+	for n := range 150 {
 		sum := sha256.Sum256([]byte(strconv.Itoa(n)))
 		comment.WriteString(base64.StdEncoding.EncodeToString(sum[:]))
 	}
