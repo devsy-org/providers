@@ -27,8 +27,6 @@ func NewCreateCmd() *cobra.Command {
 	}
 }
 
-// Run runs the command logic.
 func (cmd *CreateCmd) Run(ctx context.Context, providerAws *aws.AwsProvider) error {
-	_, err := aws.Create(ctx, providerAws.AwsConfig, providerAws)
-	return err
+	return aws.NewEngine(providerAws).Create(ctx)
 }

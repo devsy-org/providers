@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 
 	"github.com/devsy-org/providers/aws/pkg/aws"
 	"github.com/spf13/cobra"
@@ -28,19 +27,6 @@ func NewDeleteCmd() *cobra.Command {
 	}
 }
 
-// Run runs the command logic.
 func (cmd *DeleteCmd) Run(ctx context.Context, providerAws *aws.AwsProvider) error {
-	instance, err := aws.GetDevsyInstance(
-		ctx,
-		providerAws.AwsConfig,
-		providerAws.Config.MachineID,
-	)
-	if err != nil {
-		if errors.Is(err, aws.ErrInstanceNotFound) {
-			return nil
-		}
-		return err
-	}
-
-	return aws.Delete(ctx, providerAws, instance)
+	return aws.NewEngine(providerAws).Delete(ctx)
 }

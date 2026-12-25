@@ -1,6 +1,9 @@
 package aws
 
-import "github.com/aws/aws-sdk-go-v2/service/ec2/types"
+import (
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
+)
 
 const (
 	policyVersion = "2012-10-17"
@@ -38,9 +41,9 @@ func NewMachineFromInstance(instance types.Instance) Machine {
 	}
 
 	return Machine{
-		InstanceID:            *instance.InstanceId,
+		InstanceID:            aws.ToString(instance.InstanceId),
 		Hostname:              hostname,
-		PrivateIP:             *instance.PrivateIpAddress,
+		PrivateIP:             aws.ToString(instance.PrivateIpAddress),
 		PublicIP:              publicIP,
 		Status:                string(instance.State.Name),
 		SpotInstanceRequestId: spotInstanceRequestID,
