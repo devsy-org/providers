@@ -1,6 +1,6 @@
 module github.com/devsy-org/providers/civo
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/civo/civogo v0.7.5

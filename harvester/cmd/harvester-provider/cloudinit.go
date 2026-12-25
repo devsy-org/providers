@@ -76,7 +76,7 @@ func resolveUserData(c config) (string, error) {
 		if len(ns) > 63 || !dnsLabel.MatchString(ns) || len(name) > 253 {
 			return "", errors.New("invalid cloud-init template namespace/name")
 		}
-		for _, label := range strings.Split(name, ".") {
+		for label := range strings.SplitSeq(name, ".") {
 			if len(label) > 63 || !dnsLabel.MatchString(label) {
 				return "", errors.New("invalid cloud-init template name")
 			}

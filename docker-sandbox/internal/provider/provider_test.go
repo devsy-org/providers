@@ -1049,13 +1049,11 @@ func commandOutcomeProvider(t *testing.T, mode string) (Provider, state.Record, 
 	requireNoError(t, err)
 	started := &[][]string{}
 	p.Backend = simulatedCommandBackend{
-		simulatedInventory: simulatedInventory{
-			sandbox: sbx.Sandbox{
-				ID:       r.SandboxID,
-				Name:     r.SandboxName,
-				State:    testUnitRunning,
-				Detached: true,
-			},
+		sandbox: sbx.Sandbox{
+			ID:       r.SandboxID,
+			Name:     r.SandboxName,
+			State:    testUnitRunning,
+			Detached: true,
 		},
 		executable: executable,
 		store:      p.Store,

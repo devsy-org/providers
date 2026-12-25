@@ -70,8 +70,7 @@ func Execute() {
 		os.Exit(1)
 	}
 	if err := BuildRoot().Execute(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			if len(exitErr.Stderr) > 0 {
 				log.Errorf("%s", string(exitErr.Stderr))
 			}

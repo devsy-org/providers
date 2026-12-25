@@ -1,5 +1,6 @@
 package options
 
+//go:fix inline
 func Ptr[K any](m K) *K {
-	return &m
+	return new(m)
 }

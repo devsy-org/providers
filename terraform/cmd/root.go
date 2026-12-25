@@ -41,12 +41,10 @@ func Execute() {
 	// execute command
 	err := rootCmd.Execute()
 	if err != nil {
-		var sshExitErr *ssh.ExitError
-		if errors.As(err, &sshExitErr) {
+		if sshExitErr, ok := errors.AsType[*ssh.ExitError](err); ok {
 			os.Exit(sshExitErr.ExitStatus())
 		}
-		var execExitErr *exec.ExitError
-		if errors.As(err, &execExitErr) {
+		if execExitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			if len(execExitErr.Stderr) > 0 {
 				log.Error(string(execExitErr.Stderr))
 			}
