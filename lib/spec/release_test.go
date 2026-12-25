@@ -25,6 +25,7 @@ func TestBinaryPaths(t *testing.T) {
 		"https://github.com/o/r/releases/download/v1": "https://github.com/o/r/releases/download/v1/" + file,
 		"http://localhost:1/x":                        "http://localhost:1/x/build_windows_amd64_v1/" + file,
 		"dist":                                        filepath.Join(local, "build_windows_amd64_v1", file),
+		"http://localhost:1/a%2Fb":                    "http://localhost:1/a%2Fb/build_windows_amd64_v1/" + file,
 	} {
 		got := release(root).Binaries([]string{"windows/amd64"})
 		if len(got) != 1 || got[0].Path != want || got[0].Checksum != "abc" {

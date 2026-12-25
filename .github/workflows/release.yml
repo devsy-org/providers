@@ -37,15 +37,17 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
           token: ${{ steps.app-token.outputs.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: lib/ci/go.mod
+          cache: false
       - id: releases
         env:
           OUTPUTS: ${{ toJSON(steps.release.outputs) }}
-        run: |
-          all="$(jq -c '[(.paths_released // "[]" | fromjson)[] as $p | {provider: $p, version: .[$p + "--version"]}]' <<<"$OUTPUTS")"
-          echo "releases=$(jq -c 'map(select(.provider != "docker-sandbox" and .provider != "microsandbox"))' <<<"$all")" >>"$GITHUB_OUTPUT"
-          for p in docker-sandbox microsandbox; do
-              echo "$p=$(jq -r --arg p "$p" '.[] | select(.provider == $p) | .version' <<<"$all")" >>"$GITHUB_OUTPUT"
-          done
+        run: go run -C lib/ci . releases >>"$GITHUB_OUTPUT"
 
   merge:
     needs: release-please
@@ -63,11 +65,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: lib/ci/go.mod
+          cache: false
       - id: wait
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: scripts/wait-release-pr.sh
+        run: go run -C lib/ci . wait-release-pr >>"$GITHUB_OUTPUT"
       - if: steps.wait.outputs.number != ''
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         id: app-token
@@ -105,6 +111,10 @@ jobs:
         with:
           ref: ${{ matrix.provider }}-v${{ matrix.version }}
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: .ci
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
           go-version-file: ${{ matrix.provider }}/go.mod
@@ -113,7 +123,9 @@ jobs:
         with:
           version: "~> v2"
           install-only: true
-      - run: scripts/publish.sh "$PROVIDER" "$VERSION"
+      - run: |
+          go build -C .ci/lib/ci -o "$RUNNER_TEMP/ci" .
+          "$RUNNER_TEMP/ci" publish "$PROVIDER" "$VERSION"
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PROVIDER: ${{ matrix.provider }}
