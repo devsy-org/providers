@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.2](https://github.com/devsy-org/providers/compare/aws-v1.5.1...aws-v1.5.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **aws:** clean up only what this machine's own create made (not tried on a real cloud account) ([#48](https://github.com/devsy-org/providers/issues/48)) ([0bdaa36](https://github.com/devsy-org/providers/commit/0bdaa360ea744523826fd351d013b3e75466d696))
+* to go back to the previous version run `devsy provider set-source aws devsy-org/devsy-provider-aws@v1.5.1` (use your provider's name) ([0bdaa36](https://github.com/devsy-org/providers/commit/0bdaa360ea744523826fd351d013b3e75466d696))
+
 ## [1.5.1](https://github.com/devsy-org/providers/compare/aws-v1.5.0...aws-v1.5.1) (2026-12-25)
 
 
