@@ -45,6 +45,7 @@ const KindInstance = "instance"
 
 var (
 	ErrNotFound          = errors.New("machine not found")
+	ErrExists            = errors.New("a machine with this name already exists")
 	ErrCleanupIncomplete = errors.New(
 		"cleanup did not finish, run delete for this machine to remove what is left",
 	)

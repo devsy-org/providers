@@ -44,6 +44,10 @@ func (j Journal) instanceIDs() []string {
 	return out
 }
 
+func (j Journal) knows(instanceID string) bool {
+	return j.Phase == PhaseReady && slices.Contains(j.instanceIDs(), instanceID)
+}
+
 func journalPath(folder string) string {
 	return filepath.Join(folder, JournalFile)
 }

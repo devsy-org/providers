@@ -80,8 +80,8 @@ func TestFailedDeleteOfReleasedMachineDoesNotMarkItForReplacement(t *testing.T) 
 	if err := fastEngine(cloud, folder).Delete(t.Context()); err == nil {
 		t.Fatal("delete succeeded although the cloud refused")
 	}
-	if err := fastEngine(cloud, folder).Create(t.Context()); err != nil {
-		t.Fatal(err)
+	if err := fastEngine(cloud, folder).Create(t.Context()); !errors.Is(err, machine.ErrExists) {
+		t.Fatalf("create returned %v, want ErrExists", err)
 	}
 	if left := cloud.Billable(); len(left) != 1 || left[0] != id {
 		t.Fatalf("create after a failed delete replaced the machine: %v, want %s", left, id)

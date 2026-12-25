@@ -59,11 +59,15 @@ func (e *Engine) Create(ctx context.Context) error {
 		found = nil
 	}
 	if existing := live(found); len(existing) > 0 {
-		e.logf("machine %s already exists as %s, using it", e.MachineID, existing[0].ID)
-		if err := e.ensureRunning(ctx, timeouts.Create); err != nil {
-			return err
+		if !journal.knows(existing[0].ID) {
+			return fmt.Errorf(
+				"create machine %s: %w as %s, and it was not created from this machine folder; "+
+					"delete it first or use another name",
+				e.MachineID, ErrExists, existing[0].ID,
+			)
 		}
-		return e.markReady(journal, existing)
+		e.logf("machine %s already exists as %s, using it", e.MachineID, existing[0].ID)
+		return e.ensureRunning(ctx, timeouts.Create)
 	}
 	return e.createNew(ctx, timeouts.Create)
 }
@@ -197,20 +201,6 @@ func (e *Engine) createNew(ctx context.Context, timeout time.Duration) error {
 		err = fmt.Errorf("timed out after %s: %w", timeout, err)
 	}
 	return e.rollback(ctx, tx, fmt.Errorf("create machine %s: %w", e.MachineID, err))
-}
-
-func (e *Engine) markReady(journal Journal, existing []Instance) error {
-	if e.Folder == "" || journal.Phase == PhaseReady {
-		return nil
-	}
-	journal.Phase = PhaseReady
-	for _, inst := range existing {
-		r := Resource{Kind: KindInstance, ID: inst.ID}
-		if !slices.Contains(journal.Resources, r) {
-			journal.Resources = append(journal.Resources, r)
-		}
-	}
-	return saveJournal(e.Folder, journal)
 }
 
 func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {

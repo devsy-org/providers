@@ -304,10 +304,16 @@ func legacy(r *run) {
 	r.h.Legacy(r.t, r.id)
 	r.status(machine.StatusRunning)
 	before := r.added()
-	r.must("create over a machine from an earlier release", r.engine().Create(r.ctx()))
-	if after := r.added(); !slices.Equal(before, after) {
-		r.t.Fatalf("create replaced an existing machine: before %v, after %v", before, after)
+	if err := r.engine().Create(r.ctx()); !errors.Is(err, machine.ErrExists) {
+		r.t.Fatalf(
+			"create over a machine this folder did not make returned %v, want ErrExists",
+			err,
+		)
 	}
+	if after := r.added(); !slices.Equal(before, after) {
+		r.t.Fatalf("create changed a machine it did not make: before %v, after %v", before, after)
+	}
+	r.status(machine.StatusRunning)
 	r.must("stop", r.engine().Stop(r.ctx()))
 	r.status(machine.StatusStopped)
 	r.must("start", r.engine().Start(r.ctx()))

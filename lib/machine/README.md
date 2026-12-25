@@ -4,7 +4,7 @@ The lifecycle engine shared by machine providers. A provider implements `Driver`
 
 ## Rules
 
-- `create` looks first. An existing machine is reused and started if needed. A new one is recorded step by step in `MACHINE_FOLDER/engine-state.json`; on failure, timeout or a signal, everything recorded is removed again.
+- `create` looks first. A machine this machine folder created is reused and started if needed. A machine with the same name that it did not create is refused, never adopted or replaced. A new one is recorded step by step in `MACHINE_FOLDER/engine-state.json`; on failure, timeout or a signal, everything recorded is removed again.
 - `delete` removes every instance `Find` returns for the machine, every recorded resource, and anything `Strays` reports. Nothing found is success.
 - `stop` and `start` succeed when the machine is already in that state and fail when there is no machine.
 - `status` is the newest instance that is not being deleted. A failed lookup is an error, never `NotFound`.
@@ -12,7 +12,7 @@ The lifecycle engine shared by machine providers. A provider implements `Driver`
 
 ## Writing a driver
 
-Implement `Find`, `Create`, `Start`, `Stop` and `Delete`. In `Create`, call `tx.Record` as soon as the cloud confirms each resource. Add `DeleteResource` for resources that are not instances, `Strays` for resources that can exist without an instance, and `List` to report every machine that carries the provider's marker. `aws/pkg/aws/driver.go` is the reference.
+Implement `Find`, `Create`, `Start`, `Stop` and `Delete`. In `Create`, call `tx.Record` as soon as the cloud confirms each resource, including the instance itself with `KindInstance`. Add `DeleteResource` for resources that are not instances, `Strays` for resources that can exist without an instance, and `List` to report every machine that carries the provider's marker. `aws/pkg/aws/driver.go` is the reference.
 
 Run the provider's commands through `machine.Shell` so signals and exit codes behave the same everywhere.
 
