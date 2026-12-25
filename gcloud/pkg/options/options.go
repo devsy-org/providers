@@ -44,6 +44,18 @@ func FromEnv(withMachine, withFolder bool) (*Options, error) {
 	return retOptions, nil
 }
 
+func ForListing() (*Options, error) {
+	project, err := fromEnvOrError("PROJECT")
+	if err != nil {
+		return nil, err
+	}
+	zone, err := fromEnvOrError("ZONE")
+	if err != nil {
+		return nil, err
+	}
+	return &Options{Project: project, Zone: zone}, nil
+}
+
 func loadMachineOptions(opts *Options, withMachine, withFolder bool) error {
 	var err error
 	if withMachine {

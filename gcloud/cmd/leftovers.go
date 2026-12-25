@@ -15,7 +15,7 @@ func NewLeftoversCmd() *cobra.Command {
 		Short:  "List every instance in this zone named for a Devsy machine",
 		Hidden: true,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			opts, err := options.FromEnv(false, false)
+			opts, err := options.ForListing()
 			if err != nil {
 				return err
 			}

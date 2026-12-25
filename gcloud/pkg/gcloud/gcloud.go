@@ -170,6 +170,19 @@ func (c *Client) Start(ctx context.Context, name string) error {
 	return operation.Wait(ctx)
 }
 
+func (c *Client) Resume(ctx context.Context, name string) error {
+	operation, err := c.InstanceClient.Resume(ctx, &computepb.ResumeInstanceRequest{
+		Instance: name,
+		Project:  c.Project,
+		Zone:     c.Zone,
+	})
+	if err != nil {
+		return err
+	}
+
+	return operation.Wait(ctx)
+}
+
 func (c *Client) Stop(ctx context.Context, name string, async bool) error {
 	operation, err := c.InstanceClient.Stop(ctx, &computepb.StopInstanceRequest{
 		Instance: name,

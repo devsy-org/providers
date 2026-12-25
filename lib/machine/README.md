@@ -13,7 +13,7 @@ The lifecycle engine shared by machine providers. A provider implements `Driver`
 
 ## Writing a driver
 
-Implement `Find`, `Create`, `Start`, `Stop` and `Delete`. In `Create`, call `tx.Record` as soon as the cloud confirms each resource, including the instance itself with `KindInstance`. Add `DeleteResource` for resources that are not instances, `Strays` for resources that can exist without an instance, and `List` to report every machine that carries the provider's marker. `aws/pkg/aws/driver.go` is the reference.
+Implement `Find`, `Create`, `Start`, `Stop` and `Delete`. When the cloud rejects a create because the name is taken and nothing was made, return an error wrapping `ErrExists`, so that nothing is removed. In `Create`, call `tx.Record` as soon as the cloud confirms each resource, including the instance itself with `KindInstance`. Add `DeleteResource` for resources that are not instances, `Strays` for resources that can exist without an instance, and `List` to report every machine that carries the provider's marker. `aws/pkg/aws/driver.go` is the reference.
 
 Run the provider's commands through `machine.Shell` so signals and exit codes behave the same everywhere.
 

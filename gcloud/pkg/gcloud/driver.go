@@ -16,7 +16,10 @@ import (
 	"google.golang.org/api/iterator"
 )
 
-const machinePrefix = "devsy-"
+const (
+	machinePrefix   = "devsy-"
+	statusSuspended = "SUSPENDED"
+)
 
 type Driver struct {
 	Client *Client
@@ -42,7 +45,7 @@ func instanceState(status string) machine.State {
 	switch strings.ToUpper(strings.TrimSpace(status)) {
 	case "RUNNING":
 		return machine.StateRunning
-	case "TERMINATED", "SUSPENDED":
+	case "TERMINATED", statusSuspended:
 		return machine.StateStopped
 	case "STOPPING", "SUSPENDING", "DEPROVISIONING":
 		return machine.StateStopping
@@ -79,6 +82,9 @@ func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
 		return err
 	}
 	operation, err := d.Client.Insert(ctx, instance)
+	if isConflict(err) {
+		return fmt.Errorf("%w: %w", machine.ErrExists, err)
+	}
 	if err != nil {
 		return err
 	}
@@ -95,6 +101,13 @@ func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
 }
 
 func (d *Driver) Start(ctx context.Context, _ machine.Instance) error {
+	found, err := d.Client.Get(ctx, d.Name)
+	if err != nil {
+		return err
+	}
+	if found.GetStatus() == statusSuspended {
+		return d.Client.Resume(ctx, d.Name)
+	}
 	return d.Client.Start(ctx, d.Name)
 }
 
@@ -148,8 +161,14 @@ func (d *Driver) List(ctx context.Context) ([]machine.Owned, error) {
 }
 
 func isNotFound(err error) bool {
-	if googleErr, ok := errors.AsType[*googleapi.Error](err); ok {
-		return googleErr.Code == http.StatusNotFound
-	}
-	return false
+	return hasCode(err, http.StatusNotFound)
+}
+
+func isConflict(err error) bool {
+	return hasCode(err, http.StatusConflict)
+}
+
+func hasCode(err error, code int) bool {
+	googleErr, ok := errors.AsType[*googleapi.Error](err)
+	return ok && googleErr.Code == code
 }

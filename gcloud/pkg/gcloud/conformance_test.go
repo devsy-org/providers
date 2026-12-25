@@ -3,6 +3,7 @@ package gcloud
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"maps"
 	"net/http"
@@ -42,6 +43,13 @@ func newFakeCompute() *fakeCompute {
 		lose:      map[string]int{},
 		hooks:     map[string]func(){},
 	}
+}
+
+func (f *fakeCompute) exists(name string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.instances[name]
+	return ok
 }
 
 func (f *fakeCompute) add(name string) uint64 {
@@ -155,6 +163,10 @@ func (f *fakeCompute) handler() http.Handler {
 			fail(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		if f.exists(instance.GetName()) {
+			fail(w, http.StatusConflict, "already exists")
+			return
+		}
 		f.handle(stepInsert, w, func() (proto.Message, bool) {
 			return done(f.add(instance.GetName())), true
 		})
@@ -252,4 +264,28 @@ func TestConformance(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestCreateLeavesAMachineThatAppearedMeanwhile(t *testing.T) {
+	t.Setenv("KEY_FILE", "")
+	t.Setenv("KEY", "")
+	t.Setenv("GCLOUD_JSON_AUTH", "")
+	fake := newFakeCompute()
+	server := httptest.NewServer(fake.handler())
+	t.Cleanup(server.Close)
+	name := machinePrefix + "taken"
+	fake.hooks[stepGet] = func() { fake.add(name) }
+	engine := NewEngine(&Driver{
+		Client: newTestClient(t, server.URL),
+		Name:   name,
+		Build: func() (*computepb.Instance, error) {
+			return &computepb.Instance{Name: new(name)}, nil
+		},
+	}, t.TempDir())
+	if err := engine.Create(t.Context()); !errors.Is(err, machine.ErrExists) {
+		t.Fatalf("create returned %v, want ErrExists", err)
+	}
+	if !fake.exists(name) {
+		t.Fatal("create removed a machine it did not make")
+	}
 }
