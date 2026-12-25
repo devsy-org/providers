@@ -38,7 +38,7 @@ Set options in Devsy Desktop or with `devsy provider set`. See [provider.yaml](p
 | `HARVESTER_CONTAINER_RUNTIME` | `docker` (default) or `podman`. |
 | `HARVESTER_KUBECTL_PATH` | Optional absolute path to a client-side kubectl executable. |
 
-For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundled profiles. Both need `HARVESTER_SSH_MODE=managed` or a `HARVESTER_SSH_PUBLIC_KEY`.
+For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundled profiles. All need `HARVESTER_SSH_MODE=managed` or a `HARVESTER_SSH_PUBLIC_KEY`.
 
 | Profile | Image | Runtime |
 | --- | --- | --- |
@@ -47,6 +47,14 @@ For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundle
 | `rocky-10-podman-compose-v1` | Rocky Linux 10 | Rootful Podman with Docker Compose v5.8.1 |
 
 Alternatively, provide one complete cloud-init source through `HARVESTER_CLOUD_INIT_TEMPLATE`, `HARVESTER_USER_DATA_FILE`, or `HARVESTER_USER_DATA`. Custom sources must configure the guest SSH key and the container runtime. VM image, resource, network, and cloud-init changes apply to new VMs; existing VMs are not reconfigured.
+
+KubeVirt accepts at most 2 KiB of inline user data. The provider compresses larger custom cloud-init with gzip, which cloud-init reads directly. `init` and `create` fail before a disk is made if the result is still over 2 KiB.
+
+The provider waits for the guest IP, SSH and the container runtime for 90 seconds with custom cloud-init and 15 minutes with a bundled profile. For a slow first boot, raise it:
+
+```sh
+devsy provider set harvester -o HARVESTER_GUEST_READY_TIMEOUT=30m
+```
 
 ## SSH keys
 
@@ -80,6 +88,25 @@ The Rocky 10 profile enables `podman.socket` at `/run/podman/podman.sock` inside
   }
 }
 ```
+
+A service started this way is created by the guest's Podman engine, so relative bind mounts such as `..:/workspace` resolve to paths inside the workspace container, not to the checkout on the VM. To share the checkout, pass its VM path into the workspace and use it in the Compose file. In `devcontainer.json`:
+
+```json
+{
+  "containerEnv": {
+    "HOST_WORKSPACE": "${localWorkspaceFolder}"
+  }
+}
+```
+
+In the Compose file:
+
+```yaml
+    volumes:
+      - ${HOST_WORKSPACE:-..}:/workspace
+```
+
+Start the service with the workspace's own Compose project name (`docker compose -p <project> up -d <service>`) so that it joins the same project.
 
 Access to this rootful socket grants control of the guest's Podman engine, so only add the mount for workspaces whose code you trust. This provides Docker API compatibility through Podman; it does not guarantee that every Docker API feature or workload works with Podman. Rocky 10 end-to-end multi-service and Webtop behavior has not been qualified by this change.
 

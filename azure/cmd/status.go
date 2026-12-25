@@ -18,7 +18,7 @@ func NewStatusCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Status an instance",
-		RunE: func(cobraCmd *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			azureProvider, err := azure.NewProvider()
 			if err != nil {
 				return err
@@ -31,7 +31,7 @@ func NewStatusCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *StatusCmd) Run(ctx context.Context, providerAzure *azure.AzureProvider) error {
-	status, err := azure.Status(ctx, providerAzure)
+	status, err := azure.NewEngine(providerAzure).Status(ctx)
 	if err != nil {
 		return err
 	}

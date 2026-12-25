@@ -17,6 +17,8 @@ const (
 	githubOwner  = "devsy-org"
 	githubRepo   = "devsy-provider-aws"
 
+	instanceTypeOptionName = "AWS_INSTANCE_TYPE"
+
 	valueTrue   = "true"
 	valueFalse  = "false"
 	typeBoolean = "boolean"
@@ -36,6 +38,13 @@ type Provider struct {
 	Agent        Agent             `yaml:"agent"`
 	Binaries     Binaries          `yaml:"binaries"`
 	Exec         map[string]string `yaml:"exec"`
+
+	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
+}
+
+type MachineProfile struct {
+	Description string            `yaml:"description"`
+	Options     map[string]string `yaml:"options"`
 }
 
 type OptionGroup struct {
@@ -175,6 +184,21 @@ func buildProvider(cfg *buildConfig) Provider {
 			"stop":    "${AWS_PROVIDER} stop",
 			"status":  "${AWS_PROVIDER} status",
 		},
+		MachineProfiles: buildMachineProfiles(),
+	}
+}
+
+func buildMachineProfiles() map[string]MachineProfile {
+	profile := func(description, instanceType string) MachineProfile {
+		return MachineProfile{
+			Description: description,
+			Options:     map[string]string{instanceTypeOptionName: instanceType},
+		}
+	}
+	return map[string]MachineProfile{
+		"small":  profile("2 vCPUs, 8 GB memory", "t3.large"),
+		"medium": profile("4 vCPUs, 16 GB memory", "t3.xlarge"),
+		"large":  profile("8 vCPUs, 32 GB memory", "t3.2xlarge"),
 	}
 }
 
@@ -205,7 +229,7 @@ func buildOptionGroups() []OptionGroup {
 				"AWS_AMI",
 				"AWS_DISK_SIZE",
 				"AWS_ROOT_DEVICE",
-				"AWS_INSTANCE_TYPE",
+				instanceTypeOptionName,
 				"AWS_VPC_ID",
 				"AWS_SUBNET_ID",
 				"AWS_SECURITY_GROUP_ID",
@@ -250,7 +274,7 @@ func buildOptionGroups() []OptionGroup {
 }
 
 func buildOptions() Options {
-	all := Options{"AWS_INSTANCE_TYPE": instanceTypeOption()}
+	all := Options{instanceTypeOptionName: instanceTypeOption()}
 	for _, group := range []Options{
 		deploymentOptions(),
 		credentialOptions(),

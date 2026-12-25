@@ -82,7 +82,7 @@ func validateRuntimeCheck(data []byte) error {
 	}
 	if !*result.Compatible {
 		return fmt.Errorf(
-			"MicroSandbox runtime %s is incompatible; version 0.7.13 or newer is required",
+			"MicroSandbox runtime %s is incompatible; version 0.8.7 or newer is required",
 			result.Version,
 		)
 	}

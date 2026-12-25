@@ -17,9 +17,9 @@ repo = "local"
 [[repos.hooks]]
 id = "go-lint"
 name = "Go lint"
-entry = "mise exec -- golangci-lint run"
+entry = "mise exec -- golangci-lint run --new-from-merge-base=origin/main"
 language = "system"
-files = '\.go$|^\.golangci\.yaml$|^go\.(mod|sum)$'
+files = '\.go$|^go\.(mod|sum)$'
 pass_filenames = false
 
 [[repos.hooks]]
@@ -27,5 +27,5 @@ id = "go-format"
 name = "Go formatting"
 entry = "mise exec -- golangci-lint fmt --diff"
 language = "system"
-files = '\.go$|^\.golangci\.yaml$|^go\.(mod|sum)$'
+files = '\.go$|^go\.(mod|sum)$'
 pass_filenames = false

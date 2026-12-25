@@ -43,12 +43,13 @@ func (cmd *CreateCmd) Run(ctx context.Context, options *options.Options) error {
 	}
 	defer func() { _ = client.Close() }()
 
-	instance, err := buildInstance(options)
-	if err != nil {
-		return err
-	}
-
-	return client.Create(ctx, instance)
+	return gcloud.NewEngine(&gcloud.Driver{
+		Client: client,
+		Name:   options.MachineID,
+		Build: func() (*computepb.Instance, error) {
+			return buildInstance(options)
+		},
+	}, options.MachineFolder).Create(ctx)
 }
 
 func buildInstance(options *options.Options) (*computepb.Instance, error) {

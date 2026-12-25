@@ -27,6 +27,13 @@ type Provider struct {
 	Options     Options           `yaml:"options"`
 	Agent       Agent             `yaml:"agent"`
 	Exec        map[string]string `yaml:"exec"`
+
+	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
+}
+
+type MachineProfile struct {
+	Description string            `yaml:"description"`
+	Options     map[string]string `yaml:"options"`
 }
 
 type Options map[string]Option
@@ -149,6 +156,21 @@ func buildProvider(cfg *buildConfig) Provider {
 		Exec: map[string]string{
 			"command": "\"${DEVSY}\" helper sh -c \"${COMMAND}\"",
 		},
+		MachineProfiles: buildMachineProfiles(),
+	}
+}
+
+func buildMachineProfiles() map[string]MachineProfile {
+	profile := func(description, cpu, memory string) MachineProfile {
+		return MachineProfile{
+			Description: description,
+			Options:     map[string]string{"TASK_CPU": cpu, "TASK_MEMORY": memory},
+		}
+	}
+	return map[string]MachineProfile{
+		"small":  profile("2 vCPUs, 8 GB memory", "2 vcpu", "8 gb"),
+		"medium": profile("4 vCPUs, 16 GB memory", "4 vcpu", "16 gb"),
+		"large":  profile("8 vCPUs, 32 GB memory", "8 vcpu", "32 gb"),
 	}
 }
 

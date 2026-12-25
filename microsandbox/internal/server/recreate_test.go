@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	recreateRuntimeVersion = "msb 0.7.13"
-	recreateOldVersion     = "msb 0.7.12"
+	recreateRuntimeVersion = "msb 0.8.7"
+	recreateOldVersion     = "msb 0.8.6"
 	recreateCreateCall     = "create"
 	recreateInvalidImage   = "image"
 	recreatePrepareCall    = "prepare"
@@ -114,7 +114,7 @@ func (s *runtimeSuite) TestFreshRunOverridesDefaultRecreatePermission() {
 }
 
 func (s *runtimeSuite) TestRecreateVersionGateCannotBeBypassedByOffPolicy() {
-	for _, version := range []string{"msb 0.7.2", recreateOldVersion, "msb 0.7.13-rc.1", "unknown"} {
+	for _, version := range []string{"msb 0.7.2", recreateOldVersion, "msb 0.8.7-rc.1", "unknown"} {
 		s.Run(version, func() {
 			s.SetupTest()
 			s.client.version = version

@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	machineTypeOptionName = "MACHINE_TYPE"
+
 	providerName = "digitalocean"
 	githubOwner  = "devsy-org"
 	githubRepo   = "devsy-provider-digitalocean"
@@ -29,6 +31,13 @@ type Provider struct {
 	Agent        Agent             `yaml:"agent"`
 	Binaries     Binaries          `yaml:"binaries"`
 	Exec         map[string]string `yaml:"exec"`
+
+	MachineProfiles map[string]MachineProfile `yaml:"machineProfiles"`
+}
+
+type MachineProfile struct {
+	Description string            `yaml:"description"`
+	Options     map[string]string `yaml:"options"`
 }
 
 type OptionGroup struct {
@@ -156,6 +165,21 @@ func buildProvider(cfg *buildConfig) Provider {
 			"status":   "${DO_PROVIDER} status",
 			"describe": "${DO_PROVIDER} describe",
 		},
+		MachineProfiles: buildMachineProfiles(),
+	}
+}
+
+func buildMachineProfiles() map[string]MachineProfile {
+	profile := func(description, size string) MachineProfile {
+		return MachineProfile{
+			Description: description,
+			Options:     map[string]string{machineTypeOptionName: size},
+		}
+	}
+	return map[string]MachineProfile{
+		"small":  profile("2 vCPUs, 8 GB memory", "g-2vcpu-8gb"),
+		"medium": profile("4 vCPUs, 16 GB memory", "g-4vcpu-16gb"),
+		"large":  profile("8 vCPUs, 32 GB memory", "g-8vcpu-32gb"),
 	}
 }
 
@@ -167,7 +191,7 @@ func buildOptionGroups() []OptionGroup {
 			Options: []string{
 				"DISK_SIZE",
 				"DISK_IMAGE",
-				"MACHINE_TYPE",
+				machineTypeOptionName,
 			},
 		},
 		{
@@ -238,7 +262,7 @@ func buildInstanceOptions() Options {
 				"ubuntu-20-04-x64", "ubuntu-22-04-x64", "ubuntu-23-04-x64",
 			},
 		},
-		"MACHINE_TYPE": {
+		machineTypeOptionName: {
 			Description: "The machine type to use.",
 			Default:     "s-4vcpu-8gb",
 			Suggestions: []string{

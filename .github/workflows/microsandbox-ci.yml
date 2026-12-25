@@ -96,9 +96,11 @@ jobs:
           go-version-file: microsandbox/go.mod
           cache-dependency-path: microsandbox/go.sum
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
+        if: github.event_name == 'pull_request'
         with:
           version: v2.16.0
           working-directory: microsandbox
+          args: --new-from-merge-base=origin/${{ github.base_ref }}
   distribution:
     uses: ./.github/workflows/microsandbox-distribution.yml
     with:

@@ -3,6 +3,7 @@ package msb
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"runtime"
@@ -18,7 +19,7 @@ import (
 
 func TestRealGuestEOF(t *testing.T) {
 	if os.Getenv("DEVSY_QUALIFY_RUNTIME") != "1" {
-		t.Skip("requires isolated MicroSandbox 0.7.13 runtime pair and DEVSY_QUALIFY_SANDBOX")
+		t.Skip("requires isolated MicroSandbox 0.8.7 runtime pair and DEVSY_QUALIFY_SANDBOX")
 	}
 	name := os.Getenv("DEVSY_QUALIFY_SANDBOX")
 	require.NotEmpty(t, name)
@@ -139,7 +140,7 @@ func testRealEOFCancellation(ctx context.Context, t *testing.T, name string) {
 	t.Helper()
 	sandbox, err := connectGuest(ctx, name)
 	require.NoError(t, err)
-	defer func() { require.NoError(t, sandbox.Detach(ctx)) }()
+	defer func() { require.NoError(t, errors.Join(sandbox.Detach(ctx), sandbox.Close())) }()
 	stream, err := sandbox.ExecStream(
 		ctx,
 		"/bin/sleep",

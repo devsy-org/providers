@@ -11,7 +11,7 @@ import (
 // MinimumVersion is the oldest msb that accepts the catalog written by the
 // embedded SDK library. The SDK upgrades the MSB_HOME database on first use,
 // after which older msb releases refuse it.
-var MinimumVersion = semver.Version{Minor: 7, Patch: 13}
+var MinimumVersion = semver.Version{Minor: 8, Patch: 7}
 
 // ErrUnsupportedVersion identifies an msb release older than MinimumVersion.
 var ErrUnsupportedVersion = fmt.Errorf(

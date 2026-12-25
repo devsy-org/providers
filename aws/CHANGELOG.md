@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.5.2](https://github.com/devsy-org/providers/compare/aws-v1.5.1...aws-v1.5.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **aws:** clean up only what this machine's own create made (not tried on a real cloud account) ([#48](https://github.com/devsy-org/providers/issues/48)) ([0bdaa36](https://github.com/devsy-org/providers/commit/0bdaa360ea744523826fd351d013b3e75466d696))
+* to go back to the previous version run `devsy provider set-source aws devsy-org/devsy-provider-aws@v1.5.1` (use your provider's name) ([0bdaa36](https://github.com/devsy-org/providers/commit/0bdaa360ea744523826fd351d013b3e75466d696))
+
+## [1.5.1](https://github.com/devsy-org/providers/compare/aws-v1.5.0...aws-v1.5.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* AWS delete stops and removes nothing when two machines share a name; remove the extra one in the console, then delete again ([cd953fc](https://github.com/devsy-org/providers/commit/cd953fccd9f6512e7ac4646cea4971db4158c255))
+* clean up after failed AWS and SSH machine operations (not tried on a real cloud account) ([#39](https://github.com/devsy-org/providers/issues/39)) ([cd953fc](https://github.com/devsy-org/providers/commit/cd953fccd9f6512e7ac4646cea4971db4158c255))
+* to go back to the previous version run `devsy provider set-source aws devsy-org/devsy-provider-aws@v1.5.0` or `devsy provider set-source ssh devsy-org/devsy-provider-ssh@v1.1.51` (use your provider's name) ([cd953fc](https://github.com/devsy-org/providers/commit/cd953fccd9f6512e7ac4646cea4971db4158c255))
+
+## [1.5.0](https://github.com/devsy-org/providers/compare/aws-v1.4.47...aws-v1.5.0) (2026-12-24)
+
+
+### Features
+
+* **aws:** add small, medium and large machine profiles ([#27](https://github.com/devsy-org/providers/issues/27)) ([e4c2118](https://github.com/devsy-org/providers/commit/e4c211884cadea7bee607a60ab2b344c9b6f4efd))
+
 ## [1.4.47](https://github.com/devsy-org/devsy-provider-aws/compare/v1.4.46...v1.4.47) (2026-12-22)
 
 

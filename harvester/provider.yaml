@@ -72,8 +72,12 @@ options:
   HARVESTER_SSH_PUBLIC_KEY:
     description: SSH public key to inject through cloud-init in manual mode.
   HARVESTER_CLOUD_INIT_PROFILE:
-    description: Opt-in bootstrap for a fresh cloud image: Ubuntu 24.04 with Docker, Rocky Linux 9 with rootful Podman, or Rocky Linux 10 with rootful Podman and Compose. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources.
-    suggestions: [ubuntu-24.04-docker-v1, rocky-9-podman-v1]
+    description: "Opt-in bootstrap for a fresh cloud image: Ubuntu 24.04 with Docker, Rocky Linux 9 with rootful Podman, or Rocky Linux 10 with rootful Podman and Compose. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources."
+    suggestions: [ubuntu-24.04-docker-v1, rocky-9-podman-v1, rocky-10-podman-compose-v1]
+  HARVESTER_GUEST_READY_TIMEOUT:
+    description: How long to wait for the guest IP, SSH and the container runtime after the VM is running, from 1s to 1h. Empty uses 90s for custom cloud-init and 15m for a bundled profile.
+    global: true
+    suggestions: [90s, 5m, 15m]
   HARVESTER_CONTAINER_RUNTIME:
     description: Container runtime in the VM, docker (default) or podman. Podman needs /usr/local/bin/devsy-podman in the guest, which the Rocky profile installs.
     suggestions: [docker, podman]
@@ -143,3 +147,19 @@ binaries:
     - os: windows
       arch: amd64
       path: https://github.com/devsy-org/devsy-provider-harvester/releases/download/v0.0.0/harvester-provider-windows-amd64.exe
+machineProfiles:
+  small:
+    description: 2 vCPUs, 8 GB memory
+    options:
+      HARVESTER_CPU: "2"
+      HARVESTER_MEMORY: 8Gi
+  medium:
+    description: 4 vCPUs, 16 GB memory
+    options:
+      HARVESTER_CPU: "4"
+      HARVESTER_MEMORY: 16Gi
+  large:
+    description: 8 vCPUs, 32 GB memory
+    options:
+      HARVESTER_CPU: "8"
+      HARVESTER_MEMORY: 32Gi

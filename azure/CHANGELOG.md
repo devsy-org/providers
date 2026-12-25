@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.1.2](https://github.com/devsy-org/providers/compare/azure-v1.1.1...azure-v1.1.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **azure:** clean up only what this machine's own create made (not tried on a real cloud account) ([#51](https://github.com/devsy-org/providers/issues/51)) ([88eb5dd](https://github.com/devsy-org/providers/commit/88eb5dd4bf633624aff9e96e97ee9148ed23ddb8))
+* managed identity was not covered by testing ([88eb5dd](https://github.com/devsy-org/providers/commit/88eb5dd4bf633624aff9e96e97ee9148ed23ddb8))
+* to go back to the previous version run `devsy provider set-source azure devsy-org/devsy-provider-azure@v1.1.1` (use your provider's name) ([88eb5dd](https://github.com/devsy-org/providers/commit/88eb5dd4bf633624aff9e96e97ee9148ed23ddb8))
+
+## [1.1.1](https://github.com/devsy-org/providers/compare/azure-v1.1.0...azure-v1.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **azure:** clean up after failed Azure machine operations (not tried on a real cloud account) ([#45](https://github.com/devsy-org/providers/issues/45)) ([80da3f7](https://github.com/devsy-org/providers/commit/80da3f7ffddee75d5ea9bd74611c75f758faaa7e))
+* to go back to the previous version run `devsy provider set-source azure devsy-org/devsy-provider-azure@v1.1.0` (use your provider's name) ([80da3f7](https://github.com/devsy-org/providers/commit/80da3f7ffddee75d5ea9bd74611c75f758faaa7e))
+
+## [1.1.0](https://github.com/devsy-org/providers/compare/azure-v1.0.8...azure-v1.1.0) (2026-12-24)
+
+
+### Features
+
+* add small, medium and large machine profiles to more cloud providers ([#29](https://github.com/devsy-org/providers/issues/29)) ([7bdcfbd](https://github.com/devsy-org/providers/commit/7bdcfbd9044c1301e14d9afedf70e2181537d03e))
+
 ## [1.0.8](https://github.com/devsy-org/devsy-provider-azure/compare/v1.0.7...v1.0.8) (2026-12-22)
 
 

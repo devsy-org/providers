@@ -271,19 +271,6 @@ func Describe(ctx context.Context, provider *AwsProvider, name string) (string, 
 	return description, nil
 }
 
-func terminateOnCleanup(provider *AwsProvider, instanceID string) {
-	log.Debugf("terminating orphaned instance %s", instanceID)
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
-	defer cancel()
-	svc := ec2.NewFromConfig(provider.AwsConfig)
-	_, err := svc.TerminateInstances(ctx, &ec2.TerminateInstancesInput{
-		InstanceIds: []string{instanceID},
-	})
-	if err != nil {
-		log.Warnf("failed to terminate orphaned instance %s: %v", instanceID, err)
-	}
-}
-
 func Delete(ctx context.Context, provider *AwsProvider, machine Machine) error {
 	log.Debugf("deleting instance %s", machine.InstanceID)
 
@@ -318,7 +305,7 @@ func Delete(ctx context.Context, provider *AwsProvider, machine Machine) error {
 		}
 	}
 
-	if provider.Config.UseRoute53Hostnames {
+	if provider.Config.UseRoute53Hostnames && !machine.SharedName {
 		r53Zone, err := GetDevsyRoute53Zone(ctx, provider)
 		if err != nil {
 			return fmt.Errorf("get Route53 zone: %w", err)

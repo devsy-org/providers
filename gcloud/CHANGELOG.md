@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.3.2](https://github.com/devsy-org/providers/compare/gcloud-v1.3.1...gcloud-v1.3.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **gcloud:** clean up only what this machine's own create made (not tried on a real cloud account) ([#49](https://github.com/devsy-org/providers/issues/49)) ([cf4a717](https://github.com/devsy-org/providers/commit/cf4a71777f8178da09a7726b2c5ae7bd1515f28f))
+* to go back to the previous version run `devsy provider set-source gcloud devsy-org/devsy-provider-gcloud@v1.3.1` (use your provider's name) ([cf4a717](https://github.com/devsy-org/providers/commit/cf4a71777f8178da09a7726b2c5ae7bd1515f28f))
+
+## [1.3.1](https://github.com/devsy-org/providers/compare/gcloud-v1.3.0...gcloud-v1.3.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **gcloud:** clean up after failed Google Cloud machine operations (not tried on a real cloud account) ([#43](https://github.com/devsy-org/providers/issues/43)) ([1618c67](https://github.com/devsy-org/providers/commit/1618c670506ba3259aa7c54385a29da804220a9c))
+* to go back to the previous version run `devsy provider set-source gcloud devsy-org/devsy-provider-gcloud@v1.3.0` (use your provider's name) ([1618c67](https://github.com/devsy-org/providers/commit/1618c670506ba3259aa7c54385a29da804220a9c))
+
+## [1.3.0](https://github.com/devsy-org/providers/compare/gcloud-v1.2.29...gcloud-v1.3.0) (2026-12-24)
+
+
+### Features
+
+* add small, medium and large machine profiles to more cloud providers ([#29](https://github.com/devsy-org/providers/issues/29)) ([7bdcfbd](https://github.com/devsy-org/providers/commit/7bdcfbd9044c1301e14d9afedf70e2181537d03e))
+
 ## [1.2.29](https://github.com/devsy-org/devsy-provider-gcloud/compare/v1.2.28...v1.2.29) (2026-12-22)
 
 

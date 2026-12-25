@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/devsy-org/providers/compare/microsandbox-v1.3.2...microsandbox-v1.4.0) (2026-12-23)
+
+
+### Features
+
+* **microsandbox:** upgrade to the MicroSandbox 0.8.7 SDK and require msb 0.8.7 ([#21](https://github.com/devsy-org/providers/issues/21)) ([4ecb668](https://github.com/devsy-org/providers/commit/4ecb668959e82f503597faf09f394b96446722fc))
+
 ## [1.3.2](https://github.com/devsy-org/providers/compare/microsandbox-v1.3.1...microsandbox-v1.3.2) (2026-12-23)
 
 

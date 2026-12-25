@@ -31,7 +31,7 @@ func (c Client) Execute(ctx context.Context, name string, req ExecRequest) (code
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		err = errors.Join(err, sandbox.Detach(cleanup))
+		err = errors.Join(err, sandbox.Detach(cleanup), sandbox.Close())
 		if err != nil {
 			code = 0
 		}
@@ -264,13 +264,16 @@ func writeGuestOutput(output io.Writer, data []byte) error {
 }
 
 func connectGuest(ctx context.Context, name string) (*microsandbox.Sandbox, error) {
-	handle, err := microsandbox.GetSandbox(ctx, name)
+	sandbox, err := microsandbox.GetSandbox(ctx, name)
 	if err != nil {
 		return nil, fmt.Errorf("get execution sandbox: %w", err)
 	}
-	sandbox, err := handle.Connect(ctx)
+	status, err := sandbox.Status(ctx)
+	if err == nil && status != microsandbox.SandboxStatusRunning {
+		err = fmt.Errorf("sandbox %q is %s, not running", name, status)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("connect execution sandbox: %w", err)
+		return nil, errors.Join(fmt.Errorf("connect execution sandbox: %w", err), sandbox.Close())
 	}
 	return sandbox, nil
 }

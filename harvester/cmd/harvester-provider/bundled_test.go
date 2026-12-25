@@ -128,8 +128,16 @@ func TestBundledProbeWaitsForCloudInitAndComponents(t *testing.T) {
 		profile string
 		checks  []string
 	}{
-		{profileUbuntuDocker, []string{"cloud-init status --wait", "docker info", "docker compose version", "docker buildx version", "systemctl is-active --quiet qemu-guest-agent"}},
-		{profileRockyCompose, []string{"cloud-init status --wait", podmanPath + " info", "podman --remote --url " + composeSocket + " info", podmanPath + " compose", podmanPath + " compose version --short", "systemctl is-active --quiet qemu-guest-agent"}},
+		{profileUbuntuDocker, []string{
+			"cloud-init status --wait", "docker info", "docker compose version", "docker buildx version",
+			"systemctl is-active --quiet qemu-guest-agent",
+		}},
+		{profileRockyCompose, []string{
+			"cloud-init status --wait", podmanPath + " info",
+			"sudo -n /usr/bin/podman --remote --url " + composeSocket + " info",
+			podmanPath + " compose", podmanPath + " compose version --short",
+			"systemctl is-active --quiet qemu-guest-agent",
+		}},
 	} {
 		t.Run(tc.profile, func(t *testing.T) {
 			lifecycleFixture(t)
@@ -142,7 +150,7 @@ func TestBundledProbeWaitsForCloudInitAndComponents(t *testing.T) {
 			if err := probeGuest(context.Background(), c, "192.0.2.10"); err != nil {
 				t.Fatal(err)
 			}
-			calls, err := os.ReadFile(path)
+			calls, err := os.ReadFile(filepath.Clean(path))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -153,7 +161,10 @@ func TestBundledProbeWaitsForCloudInitAndComponents(t *testing.T) {
 			}
 		})
 	}
-	data, err := renderBundledProfile(config{CloudInitProfile: profileRockyCompose, SSHUser: "developer", VMName: "rocky-compose", SSHPublicKey: syntheticPublicKey()})
+	data, err := renderBundledProfile(config{
+		CloudInitProfile: profileRockyCompose, SSHUser: "developer",
+		VMName: "rocky-compose", SSHPublicKey: syntheticPublicKey(),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +206,7 @@ func TestBundledManifestFitsKubeVirtInlineLimit(t *testing.T) {
 				t.Fatal(err)
 			}
 			c.UserData = data
-			vm, err := buildVMManifest(c, imageInfo{Format: "qcow2"})
+			vm, err := buildVMManifest(c, imageInfo{Format: formatQcow2})
 			if err != nil {
 				t.Fatal(err)
 			}

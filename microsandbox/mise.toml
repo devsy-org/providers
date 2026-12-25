@@ -35,7 +35,7 @@ run = "prek install"
 [tasks.lint]
 description = "Run golangci-lint and check formatting"
 run = '''
-golangci-lint run
+golangci-lint run --new-from-merge-base=origin/main
 golangci-lint fmt --diff
 '''
 

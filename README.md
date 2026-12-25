@@ -22,6 +22,10 @@ Source for the external [Devsy](https://github.com/devsy-org/devsy) providers. E
 
 Install a provider the same way as before, for example `devsy provider add aws`.
 
+## Provider index
+
+[providers.json](./providers.json) lists each provider and the repository whose releases hold its `provider.yaml`. Devsy reads it to find providers. Add an entry when you add a provider.
+
 ## Releases
 
-Merging a `feat:` or `fix:` commit that touches a provider opens a release pull request for that provider. When it merges, the binaries and `provider.yaml` are published to the provider's `devsy-provider-<name>` repository, which is where Devsy looks for installs and updates.
+Merging a `feat:` or `fix:` commit that touches a provider opens a release pull request for that provider. The release workflow merges it once `CI Success` passes, waiting up to an hour. If it fails or times out, re-run the failed CI jobs on the pull request, then re-run the `merge` job. When it merges, the binaries and `provider.yaml` are published to the provider's `devsy-provider-<name>` repository, which is where Devsy looks for installs and updates.

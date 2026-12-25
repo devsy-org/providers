@@ -172,10 +172,13 @@ func TestContainerRuntimeSelection(t *testing.T) {
 }
 
 func TestRockyComposeReadinessChecksRootfulAPIAndDevsyComposeCommands(t *testing.T) {
-	probe := readinessProbe(config{CloudInitProfile: profileRockyCompose, ContainerRuntime: runtimePodman})
+	probe := readinessProbe(config{
+		CloudInitProfile: profileRockyCompose,
+		ContainerRuntime: runtimePodman,
+	})
 	for _, check := range []string{
-		"test -S /run/podman/podman.sock",
-		"/usr/bin/podman --remote --url " + composeSocket + " info",
+		"sudo -n test -S /run/podman/podman.sock",
+		"sudo -n /usr/bin/podman --remote --url " + composeSocket + " info",
 		podmanPath + " compose >/dev/null",
 		podmanPath + " compose version --short",
 	} {
@@ -186,10 +189,18 @@ func TestRockyComposeReadinessChecksRootfulAPIAndDevsyComposeCommands(t *testing
 	for _, tc := range []struct {
 		code int
 		want error
-	}{{exitPodmanAPIFailing, errPodmanAPIFailing}, {exitComposeMissing, errComposeMissing}, {exitComposeFailing, errComposeFailing}} {
+	}{
+		{exitPodmanAPIFailing, errPodmanAPIFailing},
+		{exitComposeMissing, errComposeMissing},
+		{exitComposeFailing, errComposeFailing},
+	} {
 		lifecycleFixture(t)
 		t.Setenv("HARVESTER_TEST_SSH_EXIT_CODE", strconv.Itoa(tc.code))
-		err := probeGuest(context.Background(), config{SSHPort: "22", SSHUser: "ubuntu", CloudInitProfile: profileRockyCompose, ContainerRuntime: runtimePodman}, "192.0.2.10")
+		c := config{
+			SSHPort: "22", SSHUser: "ubuntu",
+			CloudInitProfile: profileRockyCompose, ContainerRuntime: runtimePodman,
+		}
+		err := probeGuest(context.Background(), c, "192.0.2.10")
 		if !errors.Is(err, tc.want) {
 			t.Errorf("probe exit %d = %v, want %v", tc.code, err, tc.want)
 		}

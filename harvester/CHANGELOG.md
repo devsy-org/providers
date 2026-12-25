@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.3.0](https://github.com/devsy-org/providers/compare/harvester-v1.2.1...harvester-v1.3.0) (2026-12-24)
+
+
+### Features
+
+* add small, medium and large machine profiles to more cloud providers ([#29](https://github.com/devsy-org/providers/issues/29)) ([7bdcfbd](https://github.com/devsy-org/providers/commit/7bdcfbd9044c1301e14d9afedf70e2181537d03e))
+
+## [1.2.1](https://github.com/devsy-org/providers/compare/harvester-v1.2.0...harvester-v1.2.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **harvester:** compress large custom cloud-init and make the guest wait configurable ([#24](https://github.com/devsy-org/providers/issues/24)) ([90b9049](https://github.com/devsy-org/providers/commit/90b904959a39959f45fb242ebc5b41ceee58b63b))
+
 ## [1.2.0](https://github.com/devsy-org/providers/compare/harvester-v1.1.0...harvester-v1.2.0) (2026-12-23)
 
 
