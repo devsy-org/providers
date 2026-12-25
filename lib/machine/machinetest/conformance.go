@@ -30,6 +30,7 @@ type Harness struct {
 	Billable      func(t *testing.T) []string
 	Legacy        func(t *testing.T, machineID string)
 	Duplicate     func(t *testing.T, machineID string)
+	UniqueNames   bool
 	Faults        *Faults
 	StartReplaces bool
 	Timeout       time.Duration
@@ -115,6 +116,9 @@ func (r *run) nothingLeft() {
 
 func Conformance(t *testing.T, h Harness) {
 	t.Helper()
+	if h.Duplicate == nil && !h.UniqueNames {
+		t.Fatal("set Duplicate, or UniqueNames if the cloud refuses a second machine of one name")
+	}
 	tests := []struct {
 		name string
 		fn   func(r *run)
@@ -127,6 +131,9 @@ func Conformance(t *testing.T, h Harness) {
 		{"DeleteTwiceAndNeverCreated", deleteTwice},
 		{"DeleteStoppedMachine", deleteStopped},
 		{"MachinesDoNotTouchEachOther", isolation},
+		{"DeleteLeavesSimilarNamesAlone", similarNames},
+		{"OverlappingCreatesMakeOneMachine", overlappingCreates},
+		{"DeleteDuringCreateLeavesNothing", deleteDuringCreate},
 		{"LeftoversListsTheMachine", leftovers},
 		{"CancelledContextStopsWork", cancelled},
 	}
@@ -171,6 +178,10 @@ func faultConformance(t *testing.T, h Harness) {
 	}
 	if h.Faults.FindStep != "" {
 		t.Run("StatusReportsLookupErrors", func(t *testing.T) { statusError(newRun(t, h)) })
+		t.Run(
+			"DeleteStopsWhenTheLookupFails",
+			func(t *testing.T) { deleteLookupFails(newRun(t, h)) },
+		)
 	}
 }
 
@@ -338,13 +349,82 @@ func duplicates(r *run) {
 	if len(before) < 2 {
 		r.t.Fatalf("harness made %d billable resources, want at least 2", len(before))
 	}
-	r.must("stop", r.engine().Stop(r.ctx()))
-	r.status(machine.StatusStopped)
 	if err := r.engine().Delete(r.ctx()); !errors.Is(err, machine.ErrAmbiguous) {
 		r.t.Fatalf("delete with two machines of one name returned %v, want ErrAmbiguous", err)
 	}
 	if after := r.added(); !slices.Equal(before, after) {
 		r.t.Fatalf("refused delete changed what exists: before %v, after %v", before, after)
+	}
+}
+
+func similarNames(r *run) {
+	other := newRun(r.t, r.h)
+	other.id = r.id + "-2"
+	r.must("create", r.engine().Create(r.ctx()))
+	mine := r.added()
+	r.must("create the similar name", other.engine().Create(other.ctx()))
+	r.must("delete", r.engine().Delete(r.ctx()))
+	other.status(machine.StatusRunning)
+	if left := r.added(); len(left) != len(mine) {
+		r.t.Fatalf(
+			"deleting one of two similar names left %v, want the other's %d",
+			left,
+			len(mine),
+		)
+	}
+}
+
+func alongsideCreate(r *run, second func(ctx context.Context, engine *machine.Engine) error) {
+	first, other := r.engine(), r.engine()
+	ctx, otherCtx := r.ctx(), r.ctx()
+	done := make(chan error, 1)
+	start := func() { go func() { done <- second(otherCtx, other) }() }
+	if f := r.h.Faults; f != nil && f.Interrupt != nil && len(f.CreateSteps) > 0 {
+		f.Interrupt(f.CreateSteps[0], func() {
+			start()
+			time.Sleep(100 * time.Millisecond)
+		})
+	} else {
+		start()
+	}
+	firstErr := first.Create(ctx)
+	r.must("overlapping command", <-done)
+	r.must("create", firstErr)
+}
+
+func overlappingCreates(r *run) {
+	reference := newRun(r.t, r.h)
+	r.must("create", reference.engine().Create(reference.ctx()))
+	want := len(reference.added())
+	r.must("delete", reference.engine().Delete(reference.ctx()))
+	alongsideCreate(r, func(ctx context.Context, e *machine.Engine) error { return e.Create(ctx) })
+	r.status(machine.StatusRunning)
+	if got := r.added(); len(got) != want {
+		r.t.Fatalf("two creates at once made %v, want the %d resources of one machine", got, want)
+	}
+	r.must("delete", r.engine().Delete(r.ctx()))
+	r.nothingLeft()
+}
+
+func deleteDuringCreate(r *run) {
+	alongsideCreate(r, func(ctx context.Context, e *machine.Engine) error { return e.Delete(ctx) })
+	r.must("delete", r.engine().Delete(r.ctx()))
+	r.status(machine.StatusNotFound)
+	r.nothingLeft()
+}
+
+func deleteLookupFails(r *run) {
+	r.must("create", r.engine().Create(r.ctx()))
+	before := r.added()
+	for range 10 {
+		r.h.Faults.Fail(r.h.Faults.FindStep)
+	}
+	if err := r.engine().Delete(r.ctx()); err == nil {
+		r.t.Fatal("delete succeeded although the lookup failed")
+	}
+	r.h.Faults.Clear()
+	if after := r.added(); !slices.Equal(before, after) {
+		r.t.Fatalf("delete removed something without a lookup: before %v, after %v", before, after)
 	}
 }
 
