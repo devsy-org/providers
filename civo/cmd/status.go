@@ -31,14 +31,14 @@ func NewStatusCmd() *cobra.Command {
 	statusCmd := &cobra.Command{
 		Use:   "status",
 		Short: "Status an instance",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			civoProvider, err := civo.NewProvider(true)
 			if err != nil {
 				return err
 			}
 
 			return cmd.Run(
-				context.Background(),
+				cobraCmd.Context(),
 				civoProvider,
 			)
 		},
@@ -52,7 +52,7 @@ func (cmd *StatusCmd) Run(
 	ctx context.Context,
 	providerCivo *civo.CivoProvider,
 ) error {
-	status, err := civo.Status(providerCivo)
+	status, err := civo.NewEngine(providerCivo).Status(ctx)
 	if err != nil {
 		return err
 	}

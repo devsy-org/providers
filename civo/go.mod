@@ -5,10 +5,10 @@ go 1.27.4
 require (
 	github.com/civo/civogo v0.7.5
 	github.com/devsy-org/devsy v1.31.0
+	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/pkg/errors v0.9.1
 	github.com/spf13/cobra v1.10.2
-	golang.org/x/crypto v0.58.0
 )
 
 require (
@@ -184,6 +184,7 @@ require (
 	go.uber.org/zap v1.28.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
+	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/image v0.41.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/net v0.61.0 // indirect
@@ -216,3 +217,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
+
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine

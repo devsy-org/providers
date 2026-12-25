@@ -1,14 +1,15 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 
 	"github.com/devsy-org/devsy/logging"
 	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/lib/machine"
 	"github.com/spf13/cobra"
-	"golang.org/x/crypto/ssh"
 )
 
 // NewRootCmd returns a new root command
@@ -63,27 +64,22 @@ func providerLogLevel() string {
 	return level
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
+// Execute runs the provider with the shared signal and exit code handling.
 func Execute() {
-	// build the root command
 	rootCmd := BuildRoot()
+	machine.Shell{
+		Fatal:  func(err error) { log.Fatal(err) },
+		Errorf: log.Errorf,
+		Debugf: log.Debugf,
+		Stderr: commandStderr,
+	}.Run(rootCmd.ExecuteContext)
+}
 
-	// execute command
-	err := rootCmd.Execute()
-	if err != nil {
-		if exitErr, ok := err.(*ssh.ExitError); ok {
-			os.Exit(exitErr.ExitStatus())
-		}
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			if len(exitErr.Stderr) > 0 {
-				log.Error(string(exitErr.Stderr))
-			}
-			os.Exit(exitErr.ExitCode())
-		}
-
-		log.Fatal(err)
+func commandStderr(err error) []byte {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
+		return exitErr.Stderr
 	}
+	return nil
 }
 
 // BuildRoot creates a new root command from the
@@ -98,5 +94,6 @@ func BuildRoot() *cobra.Command {
 	rootCmd.AddCommand(NewCommandCmd())
 	rootCmd.AddCommand(NewInitCmd())
 	rootCmd.AddCommand(NewDescribeCmd())
+	rootCmd.AddCommand(NewLeftoversCmd())
 	return rootCmd
 }
