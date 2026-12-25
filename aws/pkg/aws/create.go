@@ -35,6 +35,8 @@ func create(ctx context.Context, providerAws *AwsProvider, tx *machine.Tx) error
 		return err
 	}
 
+	markInstance(instance, tx.Attempt())
+
 	result, instanceID, err := runRecordedInstance(ctx, providerAws, tx, instance)
 	if err != nil {
 		return err
@@ -60,6 +62,13 @@ func create(ctx context.Context, providerAws *AwsProvider, tx *machine.Tx) error
 
 	log.Debugf("instance %s created", instanceID)
 	return nil
+}
+
+func markInstance(input *ec2.RunInstancesInput, attempt string) {
+	for i := range input.TagSpecifications {
+		spec := &input.TagSpecifications[i]
+		spec.Tags = append(spec.Tags, attemptTags(attempt)...)
+	}
 }
 
 func runRecordedInstance(

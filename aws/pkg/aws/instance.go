@@ -305,7 +305,7 @@ func Delete(ctx context.Context, provider *AwsProvider, machine Machine) error {
 		}
 	}
 
-	if provider.Config.UseRoute53Hostnames {
+	if provider.Config.UseRoute53Hostnames && !machine.SharedName {
 		r53Zone, err := GetDevsyRoute53Zone(ctx, provider)
 		if err != nil {
 			return fmt.Errorf("get Route53 zone: %w", err)

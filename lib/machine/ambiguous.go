@@ -11,14 +11,19 @@ func (e *Engine) deleteUnambiguous(
 	ctx context.Context,
 	resources []Resource,
 	journal Journal,
-) ([]Resource, []error) {
-	if err := ambiguousResources(resources, journal); err != nil {
-		return resources, []error{err}
+) ([]Resource, []string, []error) {
+	if journal.Attempt == "" {
+		if err := ambiguousResources(resources, journal); err != nil {
+			return resources, nil, []error{err}
+		}
 	}
-	return e.deleteResources(ctx, resources)
+	return e.deleteResources(ctx, resources, journal.Attempt)
 }
 
 func (e *Engine) refuseAmbiguous(ctx context.Context, found []Instance, journal Journal) error {
+	if journal.Attempt != "" {
+		return nil
+	}
 	if err := ambiguousInstances(found, journal); err != nil {
 		return err
 	}

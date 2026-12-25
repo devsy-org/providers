@@ -17,6 +17,7 @@ type Machine struct {
 	PublicIP              string
 	PrivateIP             string
 	Hostname              string
+	SharedName            bool
 }
 
 // NewMachineFromInstance creates a new Machine struct from an AWS ec2 Instance struct.

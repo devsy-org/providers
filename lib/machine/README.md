@@ -24,3 +24,5 @@ Run the provider's commands through `machine.Shell` so signals and exit codes be
 ```sh
 go test -race ./...
 ```
+
+A driver for a cloud where two computers can reach the same names implements `Marker`. The engine then gives each create attempt a token (`tx.Attempt()`), the driver stores it on what it makes and reports it as `Instance.Attempt`, and `Delete` and `DeleteResource` return `ErrNotMine` for anything that carries another mark. Such things are left in the cloud and named in a warning.

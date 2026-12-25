@@ -33,6 +33,10 @@ func createDataVolume(
 			},
 		}},
 	}
+	input.TagSpecifications[0].Tags = append(
+		input.TagSpecifications[0].Tags,
+		attemptTags(tx.Attempt())...,
+	)
 	if cfg.DataVolumeSnapshotID != "" {
 		input.SnapshotId = aws.String(cfg.DataVolumeSnapshotID)
 	}

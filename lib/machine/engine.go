@@ -20,6 +20,7 @@ type Engine struct {
 	Backoff   Backoff
 	NoWait    bool
 	Logf      func(format string, args ...any)
+	Warnf     func(format string, args ...any)
 }
 
 func (e *Engine) Status(ctx context.Context) (Status, error) {
@@ -56,12 +57,11 @@ func (e *Engine) Create(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if journal.Phase == PhaseCreating {
-		e.logf("removing what an earlier failed create of %s left behind", e.MachineID)
-		if err := e.remove(ctx, found, journal); err != nil {
-			return fmt.Errorf("remove what an earlier failed create left behind: %w", err)
+	if journal.Phase == PhaseCreating && e.canTellApart(journal) {
+		found, err = e.removeEarlier(ctx, found, journal)
+		if err != nil {
+			return err
 		}
-		found = nil
 	}
 	if existing := live(found); len(existing) > 0 {
 		if !journal.knows(existing[0].ID) {
@@ -93,7 +93,7 @@ func (e *Engine) Delete(ctx context.Context) error {
 		return err
 	}
 	journal.Keep = nil
-	if err := e.remove(ctx, found, journal); err != nil {
+	if _, err := e.remove(ctx, found, journal); err != nil {
 		return fmt.Errorf("delete machine %s: %w", e.MachineID, err)
 	}
 	return nil
@@ -149,6 +149,40 @@ func (e *Engine) Leftovers(ctx context.Context, out io.Writer) error {
 	return enc.Encode(owned)
 }
 
+func (e *Engine) forget(journal Journal) error {
+	if journal.Attempt == "" {
+		return removeJournal(e.Folder)
+	}
+	return saveJournal(e.Folder, Journal{Phase: PhaseCreating, Attempt: journal.Attempt})
+}
+
+func (e *Engine) canTellApart(journal Journal) bool {
+	_, marks := e.Driver.(Marker)
+	return !marks || journal.Attempt != ""
+}
+
+func (e *Engine) removeEarlier(
+	ctx context.Context,
+	found []Instance,
+	journal Journal,
+) ([]Instance, error) {
+	e.logf("removing what an earlier failed create of %s left behind", e.MachineID)
+	others, err := e.remove(ctx, found, journal)
+	if err != nil {
+		return nil, fmt.Errorf("remove what an earlier failed create left behind: %w", err)
+	}
+	if len(others) == 0 {
+		return nil, nil
+	}
+	return e.find(ctx)
+}
+
+func (e *Engine) warnf(format string, args ...any) {
+	if e.Warnf != nil {
+		e.Warnf(format, args...)
+	}
+}
+
 func (e *Engine) logf(format string, args ...any) {
 	if e.Logf != nil {
 		e.Logf(format, args...)
@@ -198,7 +232,13 @@ func (e *Engine) createNew(ctx context.Context, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	tx := &Tx{folder: e.Folder, journal: Journal{Phase: PhaseCreating, Keep: existing}}
+	journal := Journal{Phase: PhaseCreating, Keep: existing}
+	if _, marks := e.Driver.(Marker); marks {
+		if journal.Attempt, err = newAttempt(); err != nil {
+			return err
+		}
+	}
+	tx := &Tx{folder: e.Folder, journal: journal}
 	if err := saveJournal(e.Folder, tx.journal); err != nil {
 		return err
 	}
@@ -230,7 +270,7 @@ func (e *Engine) finishCreate(ctx context.Context, journal Journal, timeout time
 
 func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {
 	if errors.Is(cause, ErrExists) && len(tx.journal.Resources) == 0 {
-		return errors.Join(cause, removeJournal(e.Folder))
+		return errors.Join(cause, e.forget(tx.journal))
 	}
 	timeouts := e.Timeouts.withDefaults()
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeouts.Cleanup)
@@ -241,22 +281,27 @@ func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {
 	if findErr != nil {
 		found = nil
 	}
-	removeErr := e.remove(cleanupCtx, found, tx.journal)
+	others, removeErr := e.remove(cleanupCtx, found, tx.journal)
 	if err := errors.Join(findErr, removeErr); err != nil {
 		return fmt.Errorf("%w\n%w: %w", cause, ErrCleanupIncomplete, err)
+	}
+	if len(others) > 0 {
+		return fmt.Errorf("%w\n%s", cause, leftAlone(others))
 	}
 	return cause
 }
 
-func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) error {
+func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) ([]string, error) {
 	timeout := e.Timeouts.withDefaults().Delete
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	if err := e.refuseAmbiguous(ctx, found, journal); err != nil {
-		return err
+		return nil, err
 	}
-	errs := e.deleteInstances(ctx, removalTargets(found, journal))
+	targets, others := targetsFor(found, journal)
+	refused, errs := e.deleteInstances(ctx, targets)
+	others = append(others, refused...)
 	kept, strayErr := e.withStrays(ctx, journal.others())
 	kept = slices.DeleteFunc(
 		kept,
@@ -266,7 +311,9 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 		errs = append(errs, strayErr)
 	}
 	if len(errs) == 0 {
-		kept, errs = e.deleteUnambiguous(ctx, kept, journal)
+		var skipped []string
+		kept, skipped, errs = e.deleteUnambiguous(ctx, kept, journal)
+		others = append(others, skipped...)
 	}
 
 	if len(errs) == 0 && !e.NoWait {
@@ -274,15 +321,23 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 			ctx,
 			"machine "+e.MachineID+" to be deleted",
 			timeout,
-			noneLeft,
+			noneLeft(journal.Attempt),
 		); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	if len(errs) == 0 {
+		return others, e.finishRemove(journal, others)
+	}
+	return others, errors.Join(append(errs, e.keepJournal(journal, kept))...)
+}
+
+func (e *Engine) finishRemove(journal Journal, others []string) error {
+	if len(others) == 0 {
 		return removeJournal(e.Folder)
 	}
-	return errors.Join(append(errs, e.keepJournal(journal, kept))...)
+	e.warnf("%s", leftAlone(others))
+	return saveJournal(e.Folder, Journal{Phase: PhaseCreating, Attempt: journal.Attempt})
 }
 
 func (e *Engine) withStrays(ctx context.Context, resources []Resource) ([]Resource, error) {
@@ -308,7 +363,12 @@ func (e *Engine) withStrays(ctx context.Context, resources []Resource) ([]Resour
 }
 
 func (e *Engine) keepJournal(journal Journal, kept []Resource) error {
-	left := Journal{Phase: journal.Phase, Resources: kept, Keep: journal.Keep}
+	left := Journal{
+		Phase:     journal.Phase,
+		Attempt:   journal.Attempt,
+		Resources: kept,
+		Keep:      journal.Keep,
+	}
 	for _, id := range journal.instanceIDs() {
 		left.Resources = append(left.Resources, Resource{Kind: KindInstance, ID: id})
 	}
@@ -318,36 +378,48 @@ func (e *Engine) keepJournal(journal Journal, kept []Resource) error {
 	return saveJournal(e.Folder, left)
 }
 
-func (e *Engine) deleteInstances(ctx context.Context, targets []Instance) []error {
-	var errs []error
+func (e *Engine) deleteInstances(
+	ctx context.Context,
+	targets []Instance,
+) (others []string, errs []error) {
 	for _, inst := range targets {
 		if inst.State == StateDeleting {
 			continue
 		}
 		e.logf("deleting %s of machine %s", inst.ID, e.MachineID)
 		err := e.retry(ctx, func(ctx context.Context) error { return e.Driver.Delete(ctx, inst) })
-		if err != nil {
+		switch {
+		case errors.Is(err, ErrNotMine):
+			others = append(others, KindInstance+" "+inst.ID)
+		case err != nil:
 			errs = append(errs, fmt.Errorf("delete %s: %w", inst.ID, err))
 		}
 	}
-	return errs
+	return others, errs
 }
 
-func (e *Engine) deleteResources(ctx context.Context, resources []Resource) ([]Resource, []error) {
-	var kept []Resource
-	var errs []error
+func (e *Engine) deleteResources(
+	ctx context.Context,
+	resources []Resource,
+	attempt string,
+) (kept []Resource, others []string, errs []error) {
 	for _, res := range slices.Backward(resources) {
 		if len(errs) > 0 {
 			kept = append(kept, res)
 			continue
 		}
-		if err := e.deleteResource(ctx, res); err != nil {
+		marked := res
+		marked.Attempt = attempt
+		switch err := e.deleteResource(ctx, marked); {
+		case errors.Is(err, ErrNotMine):
+			others = append(others, res.Kind+" "+res.ID)
+		case err != nil:
 			errs = append(errs, err)
 			kept = append(kept, res)
 		}
 	}
 	slices.Reverse(kept)
-	return kept, errs
+	return kept, others, errs
 }
 
 func (e *Engine) deleteResource(ctx context.Context, res Resource) error {
@@ -475,6 +547,8 @@ func firstRunning(instances []Instance) (bool, error) {
 	return len(instances) > 0 && instances[0].State == StateRunning, nil
 }
 
-func noneLeft(instances []Instance) (bool, error) {
-	return len(instances) == 0, nil
+func noneLeft(attempt string) func([]Instance) (bool, error) {
+	return func(instances []Instance) (bool, error) {
+		return len(ownedBy(instances, attempt)) == 0, nil
+	}
 }
