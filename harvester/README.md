@@ -108,7 +108,7 @@ In the Compose file:
 
 Start the service with the workspace's own Compose project name (`docker compose -p <project> up -d <service>`) so that it joins the same project.
 
-Access to this rootful socket grants control of the guest's Podman engine, so only add the mount for workspaces whose code you trust. This provides Docker API compatibility through Podman; it does not guarantee that every Docker API feature or workload works with Podman. Rocky 10 end-to-end multi-service and Webtop behavior has not been qualified by this change.
+Access to this rootful socket grants control of the guest's Podman engine, so only add the mount for workspaces whose code you trust. This provides Docker API compatibility through Podman; it does not guarantee that every Docker API feature or workload works with Podman. The profile has not been tried on a real Harvester cluster, and Webtop behavior is untested. The guest has no buildx plugin, so Compose uses the classic builder and BuildKit-only build features (secrets, SSH, multi-platform and additional contexts) are not available.
 
 The provider releases include helpers for Linux and macOS on amd64 and arm64, and Windows on amd64. Kubeconfig and SSH key paths refer to the client running Devsy.
 
