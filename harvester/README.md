@@ -38,12 +38,13 @@ Set options in Devsy Desktop or with `devsy provider set`. See [provider.yaml](p
 | `HARVESTER_CONTAINER_RUNTIME` | `docker` (default) or `podman`. |
 | `HARVESTER_KUBECTL_PATH` | Optional absolute path to a client-side kubectl executable. |
 
-For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundled profiles. Both need `HARVESTER_SSH_MODE=managed` or a `HARVESTER_SSH_PUBLIC_KEY`.
+For a fresh cloud image, set `HARVESTER_CLOUD_INIT_PROFILE` to one of the bundled profiles. All need `HARVESTER_SSH_MODE=managed` or a `HARVESTER_SSH_PUBLIC_KEY`.
 
 | Profile | Image | Runtime |
 | --- | --- | --- |
 | `ubuntu-24.04-docker-v1` | Ubuntu 24.04 | Docker with Buildx and Compose |
 | `rocky-9-podman-v1` | Rocky Linux 9 | Rootful Podman, without Compose |
+| `rocky-10-podman-compose-v1` | Rocky Linux 10 | Rootful Podman with Docker Compose v5.8.1 |
 
 Alternatively, provide one complete cloud-init source through `HARVESTER_CLOUD_INIT_TEMPLATE`, `HARVESTER_USER_DATA_FILE`, or `HARVESTER_USER_DATA`. Custom sources must configure the guest SSH key and the container runtime. VM image, resource, network, and cloud-init changes apply to new VMs; existing VMs are not reconfigured.
 
@@ -64,6 +65,50 @@ In `managed` mode the provider generates an Ed25519 key for each new VM under `d
 ## Podman
 
 The Rocky profile installs Podman and a `/usr/local/bin/devsy-podman` wrapper that runs it through passwordless `sudo`. It also turns off SELinux labelling for containers so that workspace files stay readable, and searches only `docker.io` for unqualified image names. To use Podman with your own cloud-init, set `HARVESTER_CONTAINER_RUNTIME=podman` and provide the same wrapper.
+
+`rocky-9-podman-v1` remains the Compose-free Rocky 9 profile. The opt-in `rocky-10-podman-compose-v1` profile requires a Rocky 10 cloud image with cloud-init and uses the same `dnf` bootstrap pattern. Its bootstrap checks the guest is Rocky 10, installs Podman and `qemu-guest-agent`, downloads the maintained Docker Compose v5.8.1 standalone CLI for x86_64 or aarch64, and verifies its pinned upstream SHA-256 before installing it. Other guest architectures fail bootstrap. The profile checks `devsy-podman compose` with no arguments and `devsy-podman compose version --short` through the sudo wrapper, and checks the rootful Podman API over its guest-local Unix socket. Provider readiness reports a specific error when Compose is missing, its version command is incompatible, or the API socket is unavailable. It does not install a Docker daemon.
+
+Select the new profile only for a fresh Rocky 10 VM:
+
+```sh
+devsy provider set harvester \
+  -o HARVESTER_CLOUD_INIT_PROFILE=rocky-10-podman-compose-v1 \
+  -o HARVESTER_CONTAINER_RUNTIME=podman
+```
+
+The Rocky 10 profile enables `podman.socket` at `/run/podman/podman.sock` inside the guest. The provider does not mount this socket into workspaces. A trusted workspace that needs Docker API access to launch sibling containers can opt in with this devcontainer configuration:
+
+```json
+{
+  "mounts": [
+    "source=/run/podman/podman.sock,target=/var/run/docker.sock,type=bind"
+  ],
+  "containerEnv": {
+    "DOCKER_HOST": "unix:///var/run/docker.sock"
+  }
+}
+```
+
+A service started this way is created by the guest's Podman engine, so relative bind mounts such as `..:/workspace` resolve to paths inside the workspace container, not to the checkout on the VM. To share the checkout, pass its VM path into the workspace and use it in the Compose file. In `devcontainer.json`:
+
+```json
+{
+  "containerEnv": {
+    "HOST_WORKSPACE": "${localWorkspaceFolder}"
+  }
+}
+```
+
+In the Compose file:
+
+```yaml
+    volumes:
+      - ${HOST_WORKSPACE:-..}:/workspace
+```
+
+Start the service with the workspace's own Compose project name (`docker compose -p <project> up -d <service>`) so that it joins the same project.
+
+Access to this rootful socket grants control of the guest's Podman engine, so only add the mount for workspaces whose code you trust. This provides Docker API compatibility through Podman; it does not guarantee that every Docker API feature or workload works with Podman. The profile has not been tried on a real Harvester cluster, and Webtop behavior is untested. The guest has no buildx plugin, so Compose uses the classic builder and BuildKit-only build features (secrets, SSH, multi-platform and additional contexts) are not available.
 
 The provider releases include helpers for Linux and macOS on amd64 and arm64, and Windows on amd64. Kubeconfig and SSH key paths refer to the client running Devsy.
 
