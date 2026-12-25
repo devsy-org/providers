@@ -1,4 +1,3 @@
-// Command ci holds the repository's CI and release steps.
 package main
 
 import (

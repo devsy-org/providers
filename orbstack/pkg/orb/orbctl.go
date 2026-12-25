@@ -4,10 +4,12 @@ package orb
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	"github.com/devsy-org/devsy/pkg/log"
@@ -157,13 +159,11 @@ func (c *Client) provisionDocker(ctx context.Context, name string) error {
 	return nil
 }
 
+//go:embed provision-docker.sh
+var provisionDockerScript string
+
 func dockerProvisionScript(user string) string {
-	return `set -e
-if ! command -v docker >/dev/null 2>&1; then
-  curl -fsSL https://get.docker.com | sh
-fi
-systemctl enable --now docker
-` + fmt.Sprintf("usermod -aG docker %q\n", user)
+	return strings.ReplaceAll(provisionDockerScript, "@USER@", strconv.Quote(user))
 }
 
 type machine struct {
