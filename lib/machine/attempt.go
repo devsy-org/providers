@@ -1,9 +1,11 @@
 package machine
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -53,4 +55,42 @@ func targetsFor(found []Instance, journal Journal) (targets []Instance, others [
 func leftAlone(others []string) string {
 	return "left alone because this machine's create did not mark them: " +
 		strings.Join(others, ", ") + "; check them in the cloud console"
+}
+
+func (e *Engine) markForCreate() (string, error) {
+	if _, marks := e.Driver.(Marker); !marks {
+		return "", nil
+	}
+	return newAttempt()
+}
+
+func (e *Engine) forget(journal Journal) error {
+	if journal.Attempt == "" {
+		return removeJournal(e.Folder)
+	}
+	return saveJournal(e.Folder, Journal{Phase: PhaseCreating, Attempt: journal.Attempt})
+}
+
+func (e *Engine) canTellApart(journal Journal) bool {
+	_, marks := e.Driver.(Marker)
+	return !marks || journal.Attempt != ""
+}
+
+func (e *Engine) removeEarlier(
+	ctx context.Context,
+	found []Instance,
+	journal Journal,
+) ([]Instance, error) {
+	if journal.Phase != PhaseCreating || !e.canTellApart(journal) {
+		return found, nil
+	}
+	e.logf("removing what an earlier failed create of %s left behind", e.MachineID)
+	others, err := e.remove(ctx, found, journal)
+	if err != nil {
+		return nil, fmt.Errorf("remove what an earlier failed create left behind: %w", err)
+	}
+	if len(others) == 0 {
+		return nil, nil
+	}
+	return e.find(ctx)
 }
