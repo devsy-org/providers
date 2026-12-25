@@ -36,5 +36,5 @@ func (cmd *DeleteCmd) Run(ctx context.Context, options *options.Options) error {
 	}
 	defer func() { _ = client.Close() }()
 
-	return client.Delete(ctx, options.MachineID)
+	return newEngine(client, options).Delete(ctx)
 }

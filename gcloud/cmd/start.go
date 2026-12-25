@@ -36,5 +36,5 @@ func (cmd *StartCmd) Run(ctx context.Context, options *options.Options) error {
 	}
 	defer func() { _ = client.Close() }()
 
-	return client.Start(ctx, options.MachineID)
+	return newEngine(client, options).Start(ctx)
 }

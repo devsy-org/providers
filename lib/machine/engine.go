@@ -229,6 +229,9 @@ func (e *Engine) finishCreate(ctx context.Context, journal Journal, timeout time
 }
 
 func (e *Engine) rollback(ctx context.Context, tx *Tx, cause error) error {
+	if errors.Is(cause, ErrExists) && len(tx.journal.Resources) == 0 {
+		return errors.Join(cause, removeJournal(e.Folder))
+	}
 	timeouts := e.Timeouts.withDefaults()
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeouts.Cleanup)
 	defer cancel()

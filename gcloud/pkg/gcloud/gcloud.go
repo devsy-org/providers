@@ -146,11 +146,22 @@ func (c *Client) Init(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) Create(ctx context.Context, instance *computepb.Instance) error {
-	operation, err := c.InstanceClient.Insert(ctx, &computepb.InsertInstanceRequest{
+func (c *Client) Insert(
+	ctx context.Context,
+	instance *computepb.Instance,
+) (*compute.Operation, error) {
+	return c.InstanceClient.Insert(ctx, &computepb.InsertInstanceRequest{
 		InstanceResource: instance,
 		Project:          c.Project,
 		Zone:             c.Zone,
+	})
+}
+
+func (c *Client) Start(ctx context.Context, name string) error {
+	operation, err := c.InstanceClient.Start(ctx, &computepb.StartInstanceRequest{
+		Instance: name,
+		Project:  c.Project,
+		Zone:     c.Zone,
 	})
 	if err != nil {
 		return err
@@ -159,8 +170,8 @@ func (c *Client) Create(ctx context.Context, instance *computepb.Instance) error
 	return operation.Wait(ctx)
 }
 
-func (c *Client) Start(ctx context.Context, name string) error {
-	operation, err := c.InstanceClient.Start(ctx, &computepb.StartInstanceRequest{
+func (c *Client) Resume(ctx context.Context, name string) error {
+	operation, err := c.InstanceClient.Resume(ctx, &computepb.ResumeInstanceRequest{
 		Instance: name,
 		Project:  c.Project,
 		Zone:     c.Zone,
@@ -219,25 +230,6 @@ func (c *Client) Get(ctx context.Context, name string) (*computepb.Instance, err
 	}
 
 	return instance, nil
-}
-
-func (c *Client) Status(ctx context.Context, name string) (client.Status, error) {
-	instance, err := c.Get(ctx, name)
-	if err != nil || instance == nil {
-		return client.StatusNotFound, err
-	}
-
-	status := strings.TrimSpace(strings.ToUpper(*instance.Status))
-	switch status {
-	case "RUNNING":
-		return client.StatusRunning, nil
-	case "STOPPING", "SUSPENDING", "REPAIRING", "PROVISIONING", "STAGING":
-		return client.StatusBusy, nil
-	case "TERMINATED":
-		return client.StatusStopped, nil
-	}
-
-	return client.StatusNotFound, fmt.Errorf("unexpected status: %v", status)
 }
 
 func (c *Client) Describe(ctx context.Context, name string) (string, error) {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/devsy-org/providers/gcloud/pkg/gcloud"
 	"github.com/devsy-org/providers/gcloud/pkg/options"
+	"github.com/devsy-org/providers/lib/machine"
 )
 
 func withGCloudClient(
@@ -19,4 +20,11 @@ func withGCloudClient(
 	defer func() { _ = client.Close() }()
 
 	return fn(ctx, client)
+}
+
+func newEngine(client *gcloud.Client, opts *options.Options) *machine.Engine {
+	return gcloud.NewEngine(
+		&gcloud.Driver{Client: client, Name: opts.MachineID},
+		opts.MachineFolder,
+	)
 }
