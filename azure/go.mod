@@ -10,6 +10,7 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v10 v10.0.0
 	github.com/devsy-org/devsy v1.31.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261204022749-20edae8b9482
+	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/goccy/go-yaml v1.19.2
 	github.com/google/uuid v1.6.0
 	github.com/spf13/cobra v1.10.2
@@ -217,3 +218,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
+
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine
