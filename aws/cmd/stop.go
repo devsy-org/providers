@@ -2,8 +2,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
-	"fmt"
 
 	"github.com/devsy-org/providers/aws/pkg/aws"
 	"github.com/spf13/cobra"
@@ -29,19 +27,6 @@ func NewStopCmd() *cobra.Command {
 	}
 }
 
-// Run runs the command logic.
 func (cmd *StopCmd) Run(ctx context.Context, providerAws *aws.AwsProvider) error {
-	instances, err := aws.GetDevsyRunningInstance(
-		ctx,
-		providerAws.AwsConfig,
-		providerAws.Config.MachineID,
-	)
-	if err != nil {
-		if errors.Is(err, aws.ErrInstanceNotFound) {
-			return fmt.Errorf("no running instance found")
-		}
-		return err
-	}
-
-	return aws.Stop(ctx, providerAws, instances.InstanceID)
+	return aws.StopMachine(ctx, providerAws)
 }
