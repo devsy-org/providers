@@ -60,16 +60,29 @@ func TestFailedCleanupIsReportedAndFinishedByDelete(t *testing.T) {
 	}
 }
 
-func TestDeleteWithoutStateFolderRemovesTaggedMachines(t *testing.T) {
+func TestDeleteWithoutStateFolderRemovesOnlyThisMachine(t *testing.T) {
 	cloud := machinetest.NewCloud()
 	cloud.AddInstance("m", machine.StateRunning)
-	cloud.AddInstance("m", machine.StateStopped)
 	other := cloud.AddInstance("other", machine.StateRunning)
 	if err := fastEngine(cloud, "").Delete(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if left := cloud.Billable(); len(left) != 1 || left[0] != other {
 		t.Fatalf("billable after delete = %v, want only %s", left, other)
+	}
+}
+
+func TestDeleteDoesNotGuessBetweenLooseVolumes(t *testing.T) {
+	cloud := machinetest.NewCloud()
+	cloud.AddVolume("m")
+	cloud.AddVolume("m")
+	before := cloud.Billable()
+	err := fastEngine(cloud, t.TempDir()).Delete(t.Context())
+	if !errors.Is(err, machine.ErrAmbiguous) {
+		t.Fatalf("delete returned %v, want ErrAmbiguous", err)
+	}
+	if after := cloud.Billable(); !slices.Equal(before, after) {
+		t.Fatalf("refused delete changed what exists: before %v, after %v", before, after)
 	}
 }
 

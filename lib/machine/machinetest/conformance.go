@@ -137,7 +137,10 @@ func Conformance(t *testing.T, h Harness) {
 		t.Run("MachineFromEarlierReleaseStillWorks", func(t *testing.T) { legacy(newRun(t, h)) })
 	}
 	if h.Duplicate != nil {
-		t.Run("DeleteRemovesDuplicates", func(t *testing.T) { duplicates(newRun(t, h)) })
+		t.Run(
+			"DeleteRefusesToGuessBetweenDuplicates",
+			func(t *testing.T) { duplicates(newRun(t, h)) },
+		)
 	}
 	if h.Faults != nil {
 		faultConformance(t, h)
@@ -331,14 +334,18 @@ func legacy(r *run) {
 func duplicates(r *run) {
 	r.h.Legacy(r.t, r.id)
 	r.h.Duplicate(r.t, r.id)
-	if n := len(r.added()); n < 2 {
-		r.t.Fatalf("harness made %d billable resources, want at least 2", n)
+	before := r.added()
+	if len(before) < 2 {
+		r.t.Fatalf("harness made %d billable resources, want at least 2", len(before))
 	}
 	r.must("stop", r.engine().Stop(r.ctx()))
 	r.status(machine.StatusStopped)
-	r.must("delete", r.engine().Delete(r.ctx()))
-	r.status(machine.StatusNotFound)
-	r.nothingLeft()
+	if err := r.engine().Delete(r.ctx()); !errors.Is(err, machine.ErrAmbiguous) {
+		r.t.Fatalf("delete with two machines of one name returned %v, want ErrAmbiguous", err)
+	}
+	if after := r.added(); !slices.Equal(before, after) {
+		r.t.Fatalf("refused delete changed what exists: before %v, after %v", before, after)
+	}
 }
 
 func createFails(r *run, step string) {
