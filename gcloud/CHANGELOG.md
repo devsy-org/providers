@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.2](https://github.com/devsy-org/providers/compare/gcloud-v1.3.1...gcloud-v1.3.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **gcloud:** clean up only what this machine's own create made (not tried on a real cloud account) ([#49](https://github.com/devsy-org/providers/issues/49)) ([cf4a717](https://github.com/devsy-org/providers/commit/cf4a71777f8178da09a7726b2c5ae7bd1515f28f))
+* to go back to the previous version run `devsy provider set-source gcloud devsy-org/devsy-provider-gcloud@v1.3.1` (use your provider's name) ([cf4a717](https://github.com/devsy-org/providers/commit/cf4a71777f8178da09a7726b2c5ae7bd1515f28f))
+
 ## [1.3.1](https://github.com/devsy-org/providers/compare/gcloud-v1.3.0...gcloud-v1.3.1) (2026-12-25)
 
 
