@@ -1,3 +1,3 @@
 module github.com/devsy-org/providers/lib/machine
 
-go 1.27.4
+go 1.27.5
