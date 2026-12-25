@@ -25,6 +25,7 @@ var (
 	_ machine.Driver          = (*Driver)(nil)
 	_ machine.ResourceDeleter = (*Driver)(nil)
 	_ machine.Lister          = (*Driver)(nil)
+	_ machine.StrayFinder     = (*Driver)(nil)
 )
 
 func NewEngine(provider *AwsProvider) *machine.Engine {
@@ -137,6 +138,30 @@ func (d *Driver) DeleteResource(ctx context.Context, resource machine.Resource) 
 	return deleteVolume(ctx, d.Provider.AwsConfig, resource.ID)
 }
 
+func (d *Driver) Strays(ctx context.Context) ([]machine.Resource, error) {
+	svc := ec2.NewFromConfig(d.Provider.AwsConfig)
+	pages := ec2.NewDescribeVolumesPaginator(svc, &ec2.DescribeVolumesInput{
+		Filters: []types.Filter{
+			{
+				Name:   aws.String("tag:Name"),
+				Values: []string{dataVolumeName(d.Provider.Config.MachineID)},
+			},
+			{Name: aws.String("status"), Values: []string{string(types.VolumeStateAvailable)}},
+		},
+	})
+	var out []machine.Resource
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, volume := range page.Volumes {
+			out = append(out, machine.Resource{Kind: kindVolume, ID: aws.ToString(volume.VolumeId)})
+		}
+	}
+	return out, nil
+}
+
 func (d *Driver) List(ctx context.Context) ([]machine.Owned, error) {
 	instances, err := describeInstances(ctx, d.Provider.AwsConfig, []types.Filter{{
 		Name:   aws.String("tag-key"),
@@ -230,4 +255,8 @@ func apiErrorCode(err error) string {
 		return apiErr.ErrorCode()
 	}
 	return ""
+}
+
+func dataVolumeName(machineID string) string {
+	return "devsy-data-" + machineID
 }

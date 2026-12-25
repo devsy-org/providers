@@ -21,6 +21,7 @@ type Faults struct {
 	FindStep    string
 	Fail        func(step string)
 	Interrupt   func(step string, cancel func())
+	LoseReply   func(step string)
 	Clear       func()
 }
 
@@ -150,6 +151,12 @@ func faultConformance(t *testing.T, h Harness) {
 			t.Run("CreateFailingAt/"+step+"/CleanupFailingAt/"+del, func(t *testing.T) {
 				createAndCleanupFail(newRun(t, h), step, del)
 			})
+		}
+		if h.Faults.LoseReply != nil {
+			t.Run(
+				"CreateLosingTheReplyAt/"+step,
+				func(t *testing.T) { createLosesReply(newRun(t, h), step) },
+			)
 		}
 		if h.Faults.Interrupt != nil {
 			t.Run(
@@ -384,4 +391,14 @@ func createInterrupted(r *run, step string) {
 	r.status(machine.StatusNotFound)
 	r.must("create after an interrupted create", r.engine().Create(r.ctx()))
 	r.status(machine.StatusRunning)
+}
+
+func createLosesReply(r *run, step string) {
+	r.h.Faults.LoseReply(step)
+	if err := r.engine().Create(r.ctx()); err == nil {
+		r.t.Fatalf("create succeeded although the reply to %s was lost", step)
+	}
+	r.h.Faults.Clear()
+	r.nothingLeft()
+	r.status(machine.StatusNotFound)
 }

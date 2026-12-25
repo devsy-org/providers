@@ -80,6 +80,10 @@ type ResourceDeleter interface {
 	DeleteResource(ctx context.Context, resource Resource) error
 }
 
+type StrayFinder interface {
+	Strays(ctx context.Context) ([]Resource, error)
+}
+
 type Lister interface {
 	List(ctx context.Context) ([]Owned, error)
 }

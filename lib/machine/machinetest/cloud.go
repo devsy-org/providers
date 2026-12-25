@@ -35,11 +35,17 @@ type cloudInstance struct {
 	volume  string
 }
 
+type cloudVolume struct {
+	machine  string
+	instance string
+}
+
 type Cloud struct {
 	mu        sync.Mutex
 	seq       int
 	instances []*cloudInstance
-	volumes   map[string]string
+	volumes   map[string]*cloudVolume
+	lost      map[string]int
 	faults    map[string]int
 	hooks     map[string]func()
 	Settle    int
@@ -47,7 +53,8 @@ type Cloud struct {
 
 func NewCloud() *Cloud {
 	return &Cloud{
-		volumes: map[string]string{},
+		volumes: map[string]*cloudVolume{},
+		lost:    map[string]int{},
 		faults:  map[string]int{},
 		hooks:   map[string]func(){},
 		Settle:  2,
@@ -64,6 +71,12 @@ func (c *Cloud) FailTimes(step string, times int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.faults[step] = times
+}
+
+func (c *Cloud) LoseResponse(step string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lost[step]++
 }
 
 func (c *Cloud) OnStep(step string, hook func()) {
@@ -106,6 +119,7 @@ func (c *Cloud) ClearFaults() {
 	defer c.mu.Unlock()
 	clear(c.faults)
 	clear(c.hooks)
+	clear(c.lost)
 }
 
 func (c *Cloud) Driver(machineID string) *CloudDriver {
@@ -126,6 +140,14 @@ func (c *Cloud) step(name string) error {
 	return nil
 }
 
+func (c *Cloud) after(name string) error {
+	if c.lost[name] > 0 {
+		c.lost[name]--
+		return fmt.Errorf("%s: response lost: %w", name, ErrInjected)
+	}
+	return nil
+}
+
 func (c *Cloud) nextID(prefix string) string {
 	c.seq++
 	return fmt.Sprintf("%s-%04d", prefix, c.seq)
@@ -140,6 +162,7 @@ var (
 	_ machine.Driver          = (*CloudDriver)(nil)
 	_ machine.ResourceDeleter = (*CloudDriver)(nil)
 	_ machine.Lister          = (*CloudDriver)(nil)
+	_ machine.StrayFinder     = (*CloudDriver)(nil)
 	_ machine.RetryClassifier = (*CloudDriver)(nil)
 )
 
@@ -175,42 +198,20 @@ func (d *CloudDriver) Create(ctx context.Context, tx *machine.Tx) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if err := c.step(StepCreateVolume); err != nil {
+	volume, err := d.createVolume(ctx, tx)
+	if err != nil {
 		return err
 	}
-	volume := c.nextID("vol")
-	c.volumes[volume] = ""
-	if err := tx.Record(machine.Resource{Kind: KindVolume, ID: volume}); err != nil {
+	inst, err := d.runInstance(ctx, tx)
+	if err != nil {
 		return err
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	if err := c.step(StepRunInstance); err != nil {
-		return err
-	}
-	inst := &cloudInstance{
-		id:      c.nextID("i"),
-		machine: d.machineID,
-		state:   machine.StateStarting,
-		settle:  c.Settle,
-		created: time.Unix(int64(c.seq), 0),
-	}
-	c.instances = append(c.instances, inst)
-	if err := tx.Record(machine.Resource{Kind: machine.KindInstance, ID: inst.id}); err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
 	if err := c.step(StepAttachVolume); err != nil {
 		return err
 	}
 	inst.volume = volume
-	c.volumes[volume] = inst.id
-	return ctx.Err()
+	c.volumes[volume].instance = inst.id
+	return errors.Join(c.after(StepAttachVolume), ctx.Err())
 }
 
 func (d *CloudDriver) Start(_ context.Context, instance machine.Instance) error {
@@ -281,6 +282,19 @@ func (d *CloudDriver) DeleteResource(_ context.Context, resource machine.Resourc
 	return nil
 }
 
+func (d *CloudDriver) Strays(context.Context) ([]machine.Resource, error) {
+	c := d.cloud
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []machine.Resource
+	for id, volume := range c.volumes {
+		if volume.machine == d.machineID && volume.instance == "" {
+			out = append(out, machine.Resource{Kind: KindVolume, ID: id})
+		}
+	}
+	return out, nil
+}
+
 func (d *CloudDriver) List(context.Context) ([]machine.Owned, error) {
 	c := d.cloud
 	c.mu.Lock()
@@ -327,4 +341,42 @@ func (i *cloudInstance) tick() (gone bool) {
 	case machine.StateRunning, machine.StateStopped:
 	}
 	return false
+}
+
+func (d *CloudDriver) createVolume(ctx context.Context, tx *machine.Tx) (string, error) {
+	c := d.cloud
+	if err := c.step(StepCreateVolume); err != nil {
+		return "", err
+	}
+	volume := c.nextID("vol")
+	c.volumes[volume] = &cloudVolume{machine: d.machineID}
+	if err := c.after(StepCreateVolume); err != nil {
+		return "", err
+	}
+	if err := tx.Record(machine.Resource{Kind: KindVolume, ID: volume}); err != nil {
+		return "", err
+	}
+	return volume, ctx.Err()
+}
+
+func (d *CloudDriver) runInstance(ctx context.Context, tx *machine.Tx) (*cloudInstance, error) {
+	c := d.cloud
+	if err := c.step(StepRunInstance); err != nil {
+		return nil, err
+	}
+	inst := &cloudInstance{
+		id:      c.nextID("i"),
+		machine: d.machineID,
+		state:   machine.StateStarting,
+		settle:  c.Settle,
+		created: time.Unix(int64(c.seq), 0),
+	}
+	c.instances = append(c.instances, inst)
+	if err := c.after(StepRunInstance); err != nil {
+		return nil, err
+	}
+	if err := tx.Record(machine.Resource{Kind: machine.KindInstance, ID: inst.id}); err != nil {
+		return nil, err
+	}
+	return inst, ctx.Err()
 }

@@ -29,7 +29,7 @@ func createDataVolume(
 		TagSpecifications: []types.TagSpecification{{
 			ResourceType: types.ResourceTypeVolume,
 			Tags: []types.Tag{
-				{Key: aws.String("Name"), Value: aws.String("devsy-data-" + cfg.MachineID)},
+				{Key: aws.String("Name"), Value: aws.String(dataVolumeName(cfg.MachineID))},
 			},
 		}},
 	}

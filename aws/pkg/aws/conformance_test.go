@@ -34,6 +34,23 @@ type apiFaults struct {
 	mu     sync.Mutex
 	failed map[string]int
 	hooks  map[string]func()
+	lost   map[string]int
+}
+
+func (f *apiFaults) loseReply(operation string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lost[operation]++
+}
+
+func (f *apiFaults) takeLost(operation string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.lost[operation] == 0 {
+		return false
+	}
+	f.lost[operation]--
+	return true
 }
 
 func (f *apiFaults) interrupt(operation string, cancel func()) {
@@ -61,6 +78,7 @@ func (f *apiFaults) clear() {
 	defer f.mu.Unlock()
 	clear(f.failed)
 	clear(f.hooks)
+	clear(f.lost)
 }
 
 func (f *apiFaults) take(operation string) bool {
@@ -91,7 +109,14 @@ func (f *apiFaults) install(stack *middleware.Stack) error {
 					Message: operation + " failed on purpose",
 				}
 			}
-			return next.HandleInitialize(ctx, in)
+			out, metadata, err := next.HandleInitialize(ctx, in)
+			if err == nil && f.takeLost(operation) {
+				err = &smithy.GenericAPIError{
+					Code:    "InjectedLostReply",
+					Message: operation + " reply lost on purpose",
+				}
+			}
+			return out, metadata, err
 		},
 	), middleware.Before)
 }
@@ -177,7 +202,13 @@ func newSimulator(t *testing.T) *simulator {
 	} {
 		t.Setenv(key, value)
 	}
-	sim := &simulator{faults: &apiFaults{failed: map[string]int{}, hooks: map[string]func(){}}}
+	sim := &simulator{
+		faults: &apiFaults{
+			failed: map[string]int{},
+			hooks:  map[string]func(){},
+			lost:   map[string]int{},
+		},
+	}
 	cfg, err := awsConfig.LoadDefaultConfig(t.Context())
 	if err != nil {
 		t.Fatalf("load AWS config for the simulator: %v", err)
@@ -291,6 +322,7 @@ func TestConformanceAgainstSimulator(t *testing.T) {
 			FindStep:    "DescribeInstances",
 			Fail:        sim.faults.fail,
 			Interrupt:   sim.faults.interrupt,
+			LoseReply:   sim.faults.loseReply,
 			Clear:       sim.faults.clear,
 		},
 		Timeout: 30 * time.Second,

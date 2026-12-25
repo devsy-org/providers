@@ -36,6 +36,7 @@ func TestEngineAgainstFakeCloud(t *testing.T) {
 			FindStep:    machinetest.StepFind,
 			Fail:        cloud.Fail,
 			Interrupt:   cloud.OnStep,
+			LoseReply:   cloud.LoseResponse,
 			Clear:       cloud.ClearFaults,
 		},
 		Timeout: 10 * time.Second,

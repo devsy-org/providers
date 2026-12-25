@@ -78,10 +78,6 @@ func (e *Engine) Delete(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(found) == 0 && len(journal.Resources) == 0 {
-		e.logf("machine %s does not exist, nothing to delete", e.MachineID)
-		return removeJournal(e.Folder)
-	}
 	if err := e.remove(ctx, found, journal); err != nil {
 		return fmt.Errorf("delete machine %s: %w", e.MachineID, err)
 	}
@@ -240,7 +236,10 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 	defer cancel()
 
 	errs := e.deleteInstances(ctx, removalTargets(found, journal))
-	kept := journal.others()
+	kept, strayErr := e.withStrays(ctx, journal.others())
+	if strayErr != nil {
+		errs = append(errs, strayErr)
+	}
 	if len(errs) == 0 {
 		var resourceErrs []error
 		kept, resourceErrs = e.deleteResources(ctx, kept)
@@ -261,6 +260,28 @@ func (e *Engine) remove(ctx context.Context, found []Instance, journal Journal) 
 		return removeJournal(e.Folder)
 	}
 	return errors.Join(append(errs, e.keepJournal(journal, kept))...)
+}
+
+func (e *Engine) withStrays(ctx context.Context, resources []Resource) ([]Resource, error) {
+	finder, ok := e.Driver.(StrayFinder)
+	if !ok {
+		return resources, nil
+	}
+	var strays []Resource
+	err := e.retry(ctx, func(ctx context.Context) error {
+		var err error
+		strays, err = finder.Strays(ctx)
+		return err
+	})
+	if err != nil {
+		return resources, fmt.Errorf("look for loose resources of machine %s: %w", e.MachineID, err)
+	}
+	for _, stray := range strays {
+		if !slices.Contains(resources, stray) {
+			resources = append(resources, stray)
+		}
+	}
+	return resources, nil
 }
 
 func (e *Engine) keepJournal(journal Journal, kept []Resource) error {
