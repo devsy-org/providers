@@ -1,0 +1,35 @@
+name: dockerless
+version: v0.0.0
+description: Devsy without Docker
+icon: https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/docker.svg
+home: https://github.com/devsy-org/devsy
+options:
+  TARGET_DIR:
+    description: Root directory for the container and images.
+    required: true
+agent:
+  containerInactivityTimeout: ${INACTIVITY_TIMEOUT}
+  local: true
+  driver: custom
+  docker:
+    install: false
+  custom:
+    findDevContainer: "\"${DOCKERLESS_PROVIDER}\" find"
+    commandDevContainer: "\"${DOCKERLESS_PROVIDER}\" command"
+    startDevContainer: "\"${DOCKERLESS_PROVIDER}\" start"
+    stopDevContainer: "\"${DOCKERLESS_PROVIDER}\" stop"
+    runDevContainer: "\"${DOCKERLESS_PROVIDER}\" run"
+    deleteDevContainer: "\"${DOCKERLESS_PROVIDER}\" delete"
+    targetArchitecture: "\"${DOCKERLESS_PROVIDER}\" target-architecture"
+  binaries:
+    DOCKERLESS_PROVIDER:
+    - os: linux
+      arch: amd64
+      path: https://github.com/devsy-org/devsy-provider-dockerless/releases/download/v0.0.0/devsy-provider-dockerless-linux-amd64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+    - os: linux
+      arch: arm64
+      path: https://github.com/devsy-org/devsy-provider-dockerless/releases/download/v0.0.0/devsy-provider-dockerless-linux-arm64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: "\"${DEVSY}\" helper sh -c \"${COMMAND}\""

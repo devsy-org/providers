@@ -1,0 +1,102 @@
+name: ecs
+version: v0.0.0
+description: Devsy on ECS
+icon: https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/aws.svg
+iconDark: https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/aws.svg
+home: https://github.com/devsy-org/devsy
+options:
+  ASSIGN_PUBLIC_IP:
+    description: If the task should get a public ip assigned. For public subnets specify ENABLED and for private subnets specify DISABLED.
+    default: ENABLED
+    enum:
+    - ENABLED
+    - DISABLED
+  AWS_PROFILE:
+    description: The aws profile name to use
+    command: printf "%s" "${AWS_PROFILE:-default}"
+  CLUSTER_ARCHITECTURE:
+    description: The cpu architecture of the cluster. Can be either amd64 or arm64. Defaults to amd64
+    default: amd64
+    enum:
+    - amd64
+    - arm64
+  CLUSTER_ID:
+    description: ECS Cluster ID either as ARN or ID
+    required: true
+  EXECUTION_ROLE_ARN:
+    description: ECS Execution Role ARN to use for the task definition. If unset, Devsy will try to create a new role. For more information take a look at https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_execution_IAM_role.html
+  LAUNCH_TYPE:
+    description: ECS Task Launch Type, which can be either FARGATE, ECS or EXTERNAL
+    default: FARGATE
+    enum:
+    - FARGATE
+    - EC2
+    - EXTERNAL
+  SECURITY_GROUP_ID:
+    description: ECS Security Group ID to attach to the network settings of the ECS task.
+  SUBNET_ID:
+    description: ECS Subnet ID either as ARN or ID to run the tasks in. This can either be a private subnet with a NAT Gateway or a Public Subnet. Depending on the type of the subnet you will need to set ASSIGN_PUBLIC_IP accordingly
+    required: true
+  TASK_CPU:
+    description: "ECS Task cpu as a string. If using Fargate, make sure the combination with TASK_MEMORY is supported. E.g. '.5 vcpu'. Learn more at https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html#task_size"
+    default: 2 vcpu
+  TASK_MEMORY:
+    description: "ECS Task memory as a string. If using Fargate, make sure the combination with TASK_CPU is supported. E.g. '1 gb'. Learn more at https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html#task_size"
+    default: 4 gb
+  TASK_ROLE_ARN:
+    description: ECS Task Role ARN to use for the task definition with IAM permissions required for ECS Exec. If unset, Devsy will try to create a new role. For more information take a look at https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html
+agent:
+  containerInactivityTimeout: ${INACTIVITY_TIMEOUT}
+  local: true
+  driver: custom
+  dockerlessIgnorePaths: /managed-agents
+  dockerless:
+    ignorePaths: /managed-agents
+  custom:
+    findDevContainer: ${ECS_PROVIDER} find
+    commandDevContainer: ${ECS_PROVIDER} command
+    startDevContainer: ${ECS_PROVIDER} start
+    stopDevContainer: ${ECS_PROVIDER} stop
+    runDevContainer: ${ECS_PROVIDER} run
+    deleteDevContainer: ${ECS_PROVIDER} delete
+    targetArchitecture: ${ECS_PROVIDER} target-architecture
+  binaries:
+    ECS_PROVIDER:
+    - os: linux
+      arch: amd64
+      path: https://github.com/devsy-org/devsy-provider-ecs/releases/download/v0.0.0/devsy-provider-ecs-linux-amd64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+    - os: linux
+      arch: arm64
+      path: https://github.com/devsy-org/devsy-provider-ecs/releases/download/v0.0.0/devsy-provider-ecs-linux-arm64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+    - os: darwin
+      arch: amd64
+      path: https://github.com/devsy-org/devsy-provider-ecs/releases/download/v0.0.0/devsy-provider-ecs-darwin-amd64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+    - os: darwin
+      arch: arm64
+      path: https://github.com/devsy-org/devsy-provider-ecs/releases/download/v0.0.0/devsy-provider-ecs-darwin-arm64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+    - os: windows
+      arch: amd64
+      path: https://github.com/devsy-org/devsy-provider-ecs/releases/download/v0.0.0/devsy-provider-ecs-windows-amd64.exe
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: "\"${DEVSY}\" helper sh -c \"${COMMAND}\""
+machineProfiles:
+  large:
+    description: 8 vCPUs, 32 GB memory
+    options:
+      TASK_CPU: 8 vcpu
+      TASK_MEMORY: 32 gb
+  medium:
+    description: 4 vCPUs, 16 GB memory
+    options:
+      TASK_CPU: 4 vcpu
+      TASK_MEMORY: 16 gb
+  small:
+    description: 2 vCPUs, 8 GB memory
+    options:
+      TASK_CPU: 2 vcpu
+      TASK_MEMORY: 8 gb

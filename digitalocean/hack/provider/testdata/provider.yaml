@@ -1,0 +1,163 @@
+name: digitalocean
+version: v0.0.0
+description: Devsy on DigitalOcean
+icon: https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/digitalocean.svg
+iconDark: https://raw.githubusercontent.com/devsy-org/devsy/main/desktop/src/renderer/public/icons/providers/digitalocean.svg
+optionGroups:
+- name: Digital Ocean options
+  defaultVisible: true
+  options:
+  - DISK_SIZE
+  - DISK_IMAGE
+  - MACHINE_TYPE
+- name: Agent options
+  options:
+  - AGENT_PATH
+  - AGENT_DATA_PATH
+  - INACTIVITY_TIMEOUT
+  - INJECT_DOCKER_CREDENTIALS
+  - INJECT_GIT_CREDENTIALS
+options:
+  AGENT_DATA_PATH:
+    description: The path where to store the agent data.
+    default: /home/devsy/.devsy/agent
+  AGENT_PATH:
+    description: The path where to inject the Devsy agent to.
+    default: /home/devsy/.devsy/devsy
+  DISK_IMAGE:
+    description: The disk image to use.
+    default: docker-20-04
+    suggestions:
+    - docker-20-04
+    - almalinux-8-x64
+    - almalinux-9-x64
+    - centos-7-x64
+    - centos-stream-9-x64
+    - centos-stream-8-x64
+    - debian-10-x64
+    - debian-12-x64
+    - debian-11-x64
+    - fedora-37-x64
+    - fedora-38-x64
+    - rockylinux-8-x64
+    - rockylinux-9-x64
+    - ubuntu-20-04-x64
+    - ubuntu-22-04-x64
+    - ubuntu-23-04-x64
+  DISK_SIZE:
+    description: The disk size in GB.
+    default: "30"
+  INACTIVITY_TIMEOUT:
+    description: If defined, will automatically stop the VM after the inactivity period.
+    default: 10m
+  INJECT_DOCKER_CREDENTIALS:
+    description: If Devsy should inject docker credentials into the remote host.
+    default: "true"
+  INJECT_GIT_CREDENTIALS:
+    description: If Devsy should inject git credentials into the remote host.
+    default: "true"
+  MACHINE_TYPE:
+    description: The machine type to use.
+    default: s-4vcpu-8gb
+    suggestions:
+    - s-1vcpu-2gb
+    - s-2vcpu-4gb
+    - s-4vcpu-8gb
+    - s-8vcpu-16gb
+    - c-2
+    - c-4
+    - c-8
+    - c-16
+    - c-32
+  REGION:
+    description: The digital ocean region to use. E.g. fra1
+    required: true
+    default: fra1
+    suggestions:
+    - ams2
+    - ams3
+    - blr1
+    - fra1
+    - lon1
+    - nyc1
+    - nyc2
+    - ncy3
+    - sfo1
+    - sfo2
+    - sfo3
+    - atl1
+    - sgp1
+    - tor1
+    - syd1
+  TOKEN:
+    description: The DigitalOcean token to use.
+    required: true
+    password: true
+    command: |-
+      if [ ! -z "${DIGITALOCEAN_TOKEN}" ]; then
+        echo ${DIGITALOCEAN_TOKEN}
+      elif [ ! -z "${DIGITALOCEAN_ACCESS_TOKEN}" ]; then
+        echo ${DIGITALOCEAN_ACCESS_TOKEN}
+      fi
+agent:
+  path: ${AGENT_PATH}
+  dataPath: ${AGENT_DATA_PATH}
+  inactivityTimeout: ${INACTIVITY_TIMEOUT}
+  injectGitCredentials: ${INJECT_GIT_CREDENTIALS}
+  injectDockerCredentials: ${INJECT_DOCKER_CREDENTIALS}
+  binaries:
+    DO_PROVIDER:
+    - os: linux
+      arch: amd64
+      path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-linux-amd64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+    - os: linux
+      arch: arm64
+      path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-linux-arm64
+      checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  exec:
+    shutdown: ${DO_PROVIDER} stop
+binaries:
+  DO_PROVIDER:
+  - os: linux
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-linux-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: linux
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-linux-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-darwin-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-darwin-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: windows
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-digitalocean/releases/download/v0.0.0/devsy-provider-digitalocean-windows-amd64.exe
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: ${DO_PROVIDER} command
+  create: ${DO_PROVIDER} create
+  delete: ${DO_PROVIDER} delete
+  describe: ${DO_PROVIDER} describe
+  init: ${DO_PROVIDER} init
+  start: ${DO_PROVIDER} start
+  status: ${DO_PROVIDER} status
+  stop: ${DO_PROVIDER} stop
+machineProfiles:
+  large:
+    description: 8 vCPUs, 32 GB memory
+    options:
+      MACHINE_TYPE: g-8vcpu-32gb
+  medium:
+    description: 4 vCPUs, 16 GB memory
+    options:
+      MACHINE_TYPE: g-4vcpu-16gb
+  small:
+    description: 2 vCPUs, 8 GB memory
+    options:
+      MACHINE_TYPE: g-2vcpu-8gb

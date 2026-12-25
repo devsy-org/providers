@@ -93,19 +93,23 @@ jobs:
       - name: Unit tests
         run: go test ./...
 
-  machine:
-    name: shared machine engine
+  lib:
+    name: shared lib/${{ matrix.module }}
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [machine, spec]
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: lib/machine
+        working-directory: lib/${{ matrix.module }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         with:
-          go-version-file: lib/machine/go.mod
+          go-version-file: lib/${{ matrix.module }}/go.mod
           cache: false
       - name: Unit tests
         run: go test -race ./...
@@ -114,7 +118,7 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a
         with:
           version: v2.16.0
-          working-directory: lib/machine
+          working-directory: lib/${{ matrix.module }}
 
   docker-sandbox:
     needs: changes
@@ -128,7 +132,7 @@ jobs:
 
   success:
     name: CI Success
-    needs: [changes, check, machine, harvester-windows, docker-sandbox, microsandbox]
+    needs: [changes, check, lib, harvester-windows, docker-sandbox, microsandbox]
     if: always()
     runs-on: ubuntu-latest
     steps:

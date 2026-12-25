@@ -15,7 +15,7 @@ require (
 	github.com/devsy-org/devsy v1.31.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261204022749-20edae8b9482
 	github.com/devsy-org/providers/lib/machine v0.0.0
-	github.com/goccy/go-yaml v1.19.2
+	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	go.uber.org/zap v1.28.0
@@ -112,6 +112,7 @@ require (
 	github.com/go-openapi/swag/typeutils v0.27.1 // indirect
 	github.com/go-openapi/swag/yamlutils v0.27.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/godbus/dbus/v5 v5.2.2 // indirect
 	github.com/gofrs/flock v0.13.1 // indirect
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
@@ -221,3 +222,5 @@ require (
 )
 
 replace github.com/devsy-org/providers/lib/machine => ../lib/machine
+
+replace github.com/devsy-org/providers/lib/spec => ../lib/spec

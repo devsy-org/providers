@@ -1,0 +1,96 @@
+name: lima
+version: v0.0.0
+description: Devsy on Lima VMs
+optionGroups:
+- name: VM options
+  defaultVisible: true
+  options:
+  - LIMA_RUNTIME
+  - LIMA_CPUS
+  - LIMA_MEMORY
+  - LIMA_DISK
+  - LIMA_VM_TYPE
+  - LIMA_TEMPLATE
+- name: Agent options
+  options:
+  - LIMA_PATH
+  - AGENT_PATH
+  - INACTIVITY_TIMEOUT
+  - INJECT_DOCKER_CREDENTIALS
+  - INJECT_GIT_CREDENTIALS
+options:
+  AGENT_PATH:
+    description: The path where to inject the Devsy agent inside the VM.
+    default: /tmp/devsy
+  INACTIVITY_TIMEOUT:
+    description: If defined, automatically stops the VM after the inactivity period.
+    default: 10m
+  INJECT_DOCKER_CREDENTIALS:
+    description: If Devsy should inject docker credentials into the VM.
+    default: "true"
+  INJECT_GIT_CREDENTIALS:
+    description: If Devsy should inject git credentials into the VM.
+    default: "true"
+  LIMA_CPUS:
+    description: Number of CPUs to allocate to the VM.
+    default: "4"
+  LIMA_DISK:
+    description: Disk size (in GiB) for the VM.
+    default: "60"
+  LIMA_MEMORY:
+    description: Memory (in GiB) to allocate to the VM.
+    default: "8"
+  LIMA_PATH:
+    description: Path to the limactl binary.
+    default: limactl
+  LIMA_RUNTIME:
+    description: "Container runtime provisioned in the VM: docker (default), podman, or nerdctl."
+    default: docker
+    suggestions:
+    - docker
+    - podman
+    - nerdctl
+  LIMA_TEMPLATE:
+    description: Override the Lima template locator. Leave empty to derive it from LIMA_RUNTIME.
+  LIMA_VM_TYPE:
+    description: Lima VM type. Leave empty to auto-detect (vz on Apple Silicon, qemu elsewhere).
+    suggestions:
+    - vz
+    - qemu
+agent:
+  path: ${AGENT_PATH}
+  driver: docker
+  docker:
+    path: ${LIMA_RUNTIME}
+    install: "false"
+  inactivityTimeout: ${INACTIVITY_TIMEOUT}
+  injectGitCredentials: ${INJECT_GIT_CREDENTIALS}
+  injectDockerCredentials: ${INJECT_DOCKER_CREDENTIALS}
+  exec:
+    shutdown: sudo shutdown -h now || shutdown -h now
+binaries:
+  LIMA_PROVIDER:
+  - os: linux
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-lima/releases/download/v0.0.0/devsy-provider-lima-linux-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: linux
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-lima/releases/download/v0.0.0/devsy-provider-lima-linux-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-lima/releases/download/v0.0.0/devsy-provider-lima-darwin-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-lima/releases/download/v0.0.0/devsy-provider-lima-darwin-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: ${LIMA_PROVIDER} command
+  create: ${LIMA_PROVIDER} create
+  delete: ${LIMA_PROVIDER} delete
+  init: ${LIMA_PROVIDER} init
+  start: ${LIMA_PROVIDER} start
+  status: ${LIMA_PROVIDER} status
+  stop: ${LIMA_PROVIDER} stop
