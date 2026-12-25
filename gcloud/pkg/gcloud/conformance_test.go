@@ -45,6 +45,16 @@ func newFakeCompute() *fakeCompute {
 	}
 }
 
+func (f *fakeCompute) runHook(step string) {
+	f.mu.Lock()
+	hook := f.hooks[step]
+	delete(f.hooks, step)
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
+}
+
 func (f *fakeCompute) exists(name string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -92,6 +102,7 @@ func (f *fakeCompute) handle(
 	w http.ResponseWriter,
 	action func() (proto.Message, bool),
 ) {
+	f.runHook(step)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if take(f.fail, step) {
@@ -99,10 +110,6 @@ func (f *fakeCompute) handle(
 		return
 	}
 	message, found := action()
-	if hook := f.hooks[step]; hook != nil {
-		delete(f.hooks, step)
-		hook()
-	}
 	if take(f.lose, step) {
 		fail(w, http.StatusInternalServerError, step+" reply lost on purpose")
 		return
@@ -163,12 +170,15 @@ func (f *fakeCompute) handler() http.Handler {
 			fail(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		f.runHook(stepInsert)
 		if f.exists(instance.GetName()) {
 			fail(w, http.StatusConflict, "already exists")
 			return
 		}
 		f.handle(stepInsert, w, func() (proto.Message, bool) {
-			return done(f.add(instance.GetName())), true
+			id := f.add(instance.GetName())
+			f.instances[instance.GetName()].Labels = instance.GetLabels()
+			return done(id), true
 		})
 	})
 	mux.HandleFunc("DELETE "+base+"/{name}", func(w http.ResponseWriter, r *http.Request) {
@@ -274,7 +284,11 @@ func TestCreateLeavesAMachineThatAppearedMeanwhile(t *testing.T) {
 	server := httptest.NewServer(fake.handler())
 	t.Cleanup(server.Close)
 	name := machinePrefix + "taken"
-	fake.hooks[stepGet] = func() { fake.add(name) }
+	fake.hooks[stepInsert] = func() {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		fake.add(name)
+	}
 	engine := NewEngine(&Driver{
 		Client: newTestClient(t, server.URL),
 		Name:   name,
