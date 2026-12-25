@@ -41,6 +41,13 @@ func NewEngine(provider *AzureProvider) *machine.Engine {
 	}
 }
 
+func Stop(ctx context.Context, engine *machine.Engine, api API) error {
+	if err := engine.Stop(ctx); err != nil {
+		return err
+	}
+	return api.Stop(ctx)
+}
+
 func isNotFound(err error) bool {
 	respErr, ok := errors.AsType[*azcore.ResponseError](err)
 	return ok && respErr.StatusCode == http.StatusNotFound

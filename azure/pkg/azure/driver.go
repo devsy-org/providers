@@ -127,7 +127,22 @@ func (d *Driver) DeleteResource(ctx context.Context, resource machine.Resource) 
 	if resource.ID != d.Name {
 		return fmt.Errorf("%s %s is not part of machine %s", resource.Kind, resource.ID, d.Name)
 	}
+	for _, part := range holders(resource.Kind) {
+		if err := d.API.Delete(ctx, part); err != nil {
+			return fmt.Errorf("delete %s: %w", part, err)
+		}
+	}
 	return d.API.Delete(ctx, resource.Kind)
+}
+
+func holders(part string) []string {
+	switch part {
+	case PartSecurityGroup, PartPublicIP, PartSubnet:
+		return []string{PartInterface}
+	case PartVirtualNetwork:
+		return []string{PartInterface, PartSubnet}
+	}
+	return nil
 }
 
 func (d *Driver) Strays(ctx context.Context) ([]machine.Resource, error) {

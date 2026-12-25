@@ -29,5 +29,5 @@ func NewStopCmd() *cobra.Command {
 
 // Run runs the command logic.
 func (cmd *StopCmd) Run(ctx context.Context, providerAzure *azure.AzureProvider) error {
-	return azure.NewEngine(providerAzure).Stop(ctx)
+	return azure.Stop(ctx, azure.NewEngine(providerAzure), azure.NewAPI(providerAzure))
 }
