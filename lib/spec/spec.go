@@ -1,4 +1,3 @@
-// Package spec describes a provider.yaml and renders it for a release.
 package spec
 
 type Provider struct {

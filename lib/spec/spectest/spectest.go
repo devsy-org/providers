@@ -1,4 +1,3 @@
-// Package spectest keeps a reviewable copy of each generated provider.yaml.
 package spectest
 
 import (

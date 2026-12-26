@@ -1,6 +1,10 @@
 package orb
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/devsy-org/providers/lib/spec/spectest"
+)
 
 func TestImage(t *testing.T) {
 	const ubuntu = "ubuntu"
@@ -39,4 +43,8 @@ func indexOf(s, sub string) int {
 		}
 	}
 	return -1
+}
+
+func TestDockerProvisionScriptIsValidShell(t *testing.T) {
+	spectest.Shell(t, "sh", dockerProvisionScript("dev"))
 }
