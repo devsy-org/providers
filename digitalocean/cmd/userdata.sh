@@ -21,9 +21,9 @@ service docker start
 
 # Create Devsy user and configure ssh
 useradd devsy -d /home/devsy
-if grep -q sudo /etc/groups; then
+if grep -q sudo /etc/group; then
 	usermod -aG sudo devsy
-elif grep -q wheel /etc/groups; then
+elif grep -q wheel /etc/group; then
 	usermod -aG wheel devsy
 fi
 echo "devsy ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/91-devsy
