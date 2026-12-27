@@ -3,7 +3,7 @@ module github.com/devsy-org/providers/terraform
 go 1.27.5
 
 require (
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/hc-install v0.4.0

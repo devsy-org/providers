@@ -12,7 +12,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/route53 v1.70.6
 	github.com/aws/aws-sdk-go-v2/service/sts v1.51.6
 	github.com/aws/smithy-go v1.28.7
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261224063040-3a33b7c78ab6
 	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/devsy-org/providers/lib/spec v0.0.0

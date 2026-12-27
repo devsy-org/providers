@@ -3,7 +3,7 @@ module github.com/devsy-org/providers/dockerless
 go 1.27.5
 
 require (
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/google/go-containerregistry v0.22.1
 	github.com/spf13/cobra v1.10.2
