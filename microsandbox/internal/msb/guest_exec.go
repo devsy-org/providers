@@ -40,7 +40,7 @@ func (c Client) Execute(ctx context.Context, name string, req ExecRequest) (code
 		ctx,
 		req.Argv[0],
 		req.Argv[1:],
-		microsandbox.WithExecUser(req.User),
+		microsandbox.WithExecUser(guestUser(req.User)),
 		microsandbox.WithExecStdinPipe(),
 	)
 	if err != nil {

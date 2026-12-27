@@ -133,7 +133,7 @@ func (c Client) Remove(ctx context.Context, sandbox string) error {
 func (c Client) Exec(ctx context.Context, sandbox string, req ExecRequest) error {
 	args := []string{"exec", "--stream"}
 	if req.User != "" {
-		args = append(args, "--user", req.User)
+		args = append(args, "--user", guestUser(req.User))
 	}
 	args = append(args, sandbox, "--")
 	if len(req.Argv) > 0 {
