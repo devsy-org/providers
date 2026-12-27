@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"os"
 
-	sdklog "github.com/devsy-org/devsy-runtime-sdk/log"
-	"github.com/devsy-org/devsy-runtime-sdk/runtimev1"
-	sdkserver "github.com/devsy-org/devsy-runtime-sdk/server"
+	sdklog "github.com/devsy-org/devsy/runtime-sdk/log"
+	"github.com/devsy-org/devsy/runtime-sdk/runtimev1"
+	sdkserver "github.com/devsy-org/devsy/runtime-sdk/server"
 	"github.com/devsy-org/providers/microsandbox/internal/config"
 	"github.com/devsy-org/providers/microsandbox/internal/msb"
 	"github.com/devsy-org/providers/microsandbox/internal/server"
