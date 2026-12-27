@@ -3,6 +3,7 @@ package civo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -11,7 +12,10 @@ import (
 	"github.com/devsy-org/providers/lib/machine"
 )
 
-const machinePrefix = "devsy-"
+const (
+	machinePrefix = "devsy-"
+	attemptPrefix = "devsy-attempt-"
+)
 
 type Driver struct {
 	Provider *CivoProvider
@@ -20,7 +24,19 @@ type Driver struct {
 var (
 	_ machine.Driver = (*Driver)(nil)
 	_ machine.Lister = (*Driver)(nil)
+	_ machine.Marker = (*Driver)(nil)
 )
+
+func (d *Driver) MarksAttempts() {}
+
+func attemptOf(tags []string) string {
+	for _, tag := range tags {
+		if attempt, ok := strings.CutPrefix(tag, attemptPrefix); ok {
+			return attempt
+		}
+	}
+	return ""
+}
 
 func NewEngine(provider *CivoProvider) *machine.Engine {
 	return &machine.Engine{
@@ -54,6 +70,7 @@ func (d *Driver) Find(context.Context) ([]machine.Instance, error) {
 			ID:      inst.ID,
 			State:   instanceState(inst.Status),
 			Created: inst.CreatedAt,
+			Attempt: attemptOf(inst.Tags),
 		})
 	}
 	return out, nil
@@ -69,6 +86,9 @@ func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
 	config.Hostname = d.Provider.Config.MachineID
 	config.Size = d.Provider.Config.MachineType
 	config.Region = d.Provider.Config.Region
+	if attempt := tx.Attempt(); attempt != "" {
+		config.Tags = []string{attemptPrefix + attempt}
+	}
 
 	if err := ctx.Err(); err != nil {
 		return err
@@ -101,6 +121,9 @@ func (d *Driver) Delete(_ context.Context, instance machine.Instance) error {
 	for _, inst := range owned {
 		if inst.ID != instance.ID {
 			continue
+		}
+		if instance.Attempt != "" && attemptOf(inst.Tags) != instance.Attempt {
+			return fmt.Errorf("instance %s: %w", inst.ID, machine.ErrNotMine)
 		}
 		_, err := d.Provider.Client.DeleteInstance(inst.ID)
 		if isNotFound(err) {

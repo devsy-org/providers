@@ -58,6 +58,7 @@ func take(counts map[string]int, step string) bool {
 }
 
 func (f *fakeCivo) handle(step string, w http.ResponseWriter, action func() (int, any)) {
+	f.runHook(step)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if take(f.fail, step) {
@@ -65,16 +66,22 @@ func (f *fakeCivo) handle(step string, w http.ResponseWriter, action func() (int
 		return
 	}
 	code, body := action()
-	if hook := f.hooks[step]; hook != nil {
-		delete(f.hooks, step)
-		hook()
-	}
 	if take(f.lose, step) {
 		http.Error(w, step+" reply lost on purpose", http.StatusBadGateway)
 		return
 	}
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+func (f *fakeCivo) runHook(step string) {
+	f.mu.Lock()
+	hook := f.hooks[step]
+	delete(f.hooks, step)
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 }
 
 func (f *fakeCivo) setStatus(id, status string) (code int, body any) {
@@ -109,6 +116,7 @@ func (f *fakeCivo) handler() http.Handler {
 		}
 		f.handle(stepCreate, w, func() (int, any) {
 			id := f.add(config.Hostname)
+			f.instances[len(f.instances)-1].Tags = strings.Fields(config.TagsList)
 			return http.StatusOK, civogo.Instance{ID: id, Hostname: config.Hostname}
 		})
 	})

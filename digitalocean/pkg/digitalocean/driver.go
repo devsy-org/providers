@@ -19,6 +19,8 @@ const (
 	dropletPrefix = "droplet:"
 	machinePrefix = "devsy-"
 	statusActive  = "active"
+	sharedTag     = "devsy"
+	attemptPrefix = "devsy-attempt-"
 )
 
 type API interface {
@@ -45,7 +47,10 @@ type Driver struct {
 var (
 	_ machine.Driver = (*Driver)(nil)
 	_ machine.Lister = (*Driver)(nil)
+	_ machine.Marker = (*Driver)(nil)
 )
+
+func (d *Driver) MarksAttempts() {}
 
 func (d *Driver) Find(ctx context.Context) ([]machine.Instance, error) {
 	volumes, err := d.volumes(ctx)
@@ -63,8 +68,10 @@ func (d *Driver) Find(ctx context.Context) ([]machine.Instance, error) {
 	if len(volumes) > 0 {
 		instance.ID = volumePrefix + volumes[0].ID
 		instance.Created = volumes[0].CreatedAt
+		instance.Attempt = attemptOf(volumes[0].Tags)
 	} else {
 		instance.ID = dropletPrefix + strconv.Itoa(droplets[0].ID)
+		instance.Attempt = attemptOf(droplets[0].Tags)
 	}
 	for _, droplet := range droplets {
 		if droplet.Status != statusActive {
@@ -83,7 +90,7 @@ func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
 		SizeGigaBytes:   d.DiskSizeGB,
 		FilesystemType:  "ext4",
 		FilesystemLabel: "Devsy Data",
-		Tags:            []string{"devsy"},
+		Tags:            tagsFor(tx.Attempt()),
 	})
 	if err != nil {
 		return fmt.Errorf("create volume: %w", err)
@@ -93,7 +100,7 @@ func (d *Driver) Create(ctx context.Context, tx *machine.Tx) error {
 	); err != nil {
 		return err
 	}
-	return d.createDroplet(ctx, volume.ID)
+	return d.createDroplet(ctx, volume.ID, tx.Attempt())
 }
 
 func (d *Driver) Start(ctx context.Context, instance machine.Instance) error {
@@ -101,27 +108,73 @@ func (d *Driver) Start(ctx context.Context, instance machine.Instance) error {
 	if !ok {
 		return fmt.Errorf("machine %s has no volume to start from", d.Name)
 	}
-	return d.createDroplet(ctx, volumeID)
+	return d.createDroplet(ctx, volumeID, instance.Attempt)
 }
 
 func (d *Driver) Stop(ctx context.Context, _ machine.Instance) error {
 	return d.deleteDroplets(ctx)
 }
 
-func (d *Driver) Delete(ctx context.Context, _ machine.Instance) error {
+func (d *Driver) Delete(ctx context.Context, instance machine.Instance) error {
 	volumes, err := d.volumes(ctx)
 	if err != nil {
 		return err
 	}
-	if _, err := d.droplets(ctx); err != nil {
+	droplets, err := d.droplets(ctx)
+	if err != nil {
 		return err
+	}
+	if instance.Attempt != "" {
+		if droplets, err = ownedParts(instance, volumes, droplets); err != nil {
+			return err
+		}
 	}
 	var errs []error
 	for i := range volumes {
 		errs = append(errs, d.deleteVolume(ctx, &volumes[i]))
 	}
-	errs = append(errs, d.deleteDroplets(ctx))
+	for _, droplet := range droplets {
+		errs = append(errs, d.deleteDroplet(ctx, droplet.ID))
+	}
 	return errors.Join(errs...)
+}
+
+func ownedParts(
+	instance machine.Instance,
+	volumes []godo.Volume,
+	droplets []godo.Droplet,
+) ([]godo.Droplet, error) {
+	var attached []int
+	total := len(droplets)
+	for _, volume := range volumes {
+		if attemptOf(volume.Tags) != instance.Attempt {
+			return nil, fmt.Errorf("volume %s: %w", volume.ID, machine.ErrNotMine)
+		}
+		attached = append(attached, volume.DropletIDs...)
+	}
+	owned := slices.DeleteFunc(droplets, func(droplet godo.Droplet) bool {
+		return attemptOf(droplet.Tags) != instance.Attempt && !slices.Contains(attached, droplet.ID)
+	})
+	if len(volumes) == 0 && total > 0 && len(owned) == 0 {
+		return nil, fmt.Errorf("%s: %w", instance.ID, machine.ErrNotMine)
+	}
+	return owned, nil
+}
+
+func tagsFor(attempt string) []string {
+	if attempt == "" {
+		return []string{sharedTag}
+	}
+	return []string{sharedTag, attemptPrefix + attempt}
+}
+
+func attemptOf(tags []string) string {
+	for _, tag := range tags {
+		if attempt, ok := strings.CutPrefix(tag, attemptPrefix); ok {
+			return attempt
+		}
+	}
+	return ""
 }
 
 func (d *Driver) List(ctx context.Context) ([]machine.Owned, error) {
@@ -156,11 +209,12 @@ func (d *Driver) List(ctx context.Context) ([]machine.Owned, error) {
 	return out, nil
 }
 
-func (d *Driver) createDroplet(ctx context.Context, volumeID string) error {
+func (d *Driver) createDroplet(ctx context.Context, volumeID, attempt string) error {
 	req, err := d.Request()
 	if err != nil {
 		return err
 	}
+	req.Tags = tagsFor(attempt)
 	req.Volumes = append(req.Volumes, godo.DropletCreateVolume{ID: volumeID})
 	if err := d.API.CreateDroplet(ctx, req); err != nil {
 		return fmt.Errorf("create droplet: %w", err)
@@ -175,11 +229,16 @@ func (d *Driver) deleteDroplets(ctx context.Context) error {
 	}
 	var errs []error
 	for _, droplet := range droplets {
-		if err := d.API.DeleteDroplet(ctx, droplet.ID); err != nil && !IsNotFound(err) {
-			errs = append(errs, fmt.Errorf("delete droplet %d: %w", droplet.ID, err))
-		}
+		errs = append(errs, d.deleteDroplet(ctx, droplet.ID))
 	}
 	return errors.Join(errs...)
+}
+
+func (d *Driver) deleteDroplet(ctx context.Context, id int) error {
+	if err := d.API.DeleteDroplet(ctx, id); err != nil && !IsNotFound(err) {
+		return fmt.Errorf("delete droplet %d: %w", id, err)
+	}
+	return nil
 }
 
 func (d *Driver) deleteVolume(ctx context.Context, volume *godo.Volume) error {

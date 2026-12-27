@@ -69,6 +69,7 @@ func (f *fakeAPI) CreateDroplet(ctx context.Context, req *godo.DropletCreateRequ
 	f.seq++
 	droplet := &fakeDroplet{settle: 2}
 	droplet.ID, droplet.Name, droplet.Status = f.seq, req.Name, "new"
+	droplet.Tags = slices.Clone(req.Tags)
 	f.droplets = append(f.droplets, droplet)
 	for _, attach := range req.Volumes {
 		for _, volume := range f.volumes {
@@ -130,6 +131,7 @@ func (f *fakeAPI) CreateVolume(
 	volume := &godo.Volume{
 		ID:        fmt.Sprintf("vol-%d", f.seq),
 		Name:      req.Name,
+		Tags:      slices.Clone(req.Tags),
 		CreatedAt: time.Unix(int64(f.seq), 0),
 	}
 	f.volumes = append(f.volumes, volume)
@@ -224,7 +226,9 @@ func (f *fakeAPI) locked(fn func()) {
 func (f *fakeAPI) step(ctx context.Context, name string) error {
 	if hook := f.hooks[name]; hook != nil {
 		delete(f.hooks, name)
+		f.mu.Unlock()
 		hook()
+		f.mu.Lock()
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -281,7 +285,7 @@ func TestConformanceAgainstFakeAPI(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := d.createDroplet(t.Context(), volume.ID); err != nil {
+		if err := d.createDroplet(t.Context(), volume.ID, ""); err != nil {
 			t.Fatal(err)
 		}
 		for range 2 {
