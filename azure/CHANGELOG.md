@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/devsy-org/providers/compare/azure-v1.1.2...azure-v2.0.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* AWS_, AZURE_ and CIVO_ prefixes are dropped from option names, for example AWS_DISK_SIZE is now DISK_SIZE. AWS_REGION, AWS_PROFILE, the AWS access keys, AZURE_SUBSCRIPTION_ID and CIVO_API_KEY are unchanged. Set options again after updating.
+
+### Features
+
+* use plain option names on the AWS, Azure and Civo providers ([#65](https://github.com/devsy-org/providers/issues/65)) ([c956094](https://github.com/devsy-org/providers/commit/c9560949a58460d24ae8549d4f593b465c890674))
+
 ## [1.1.2](https://github.com/devsy-org/providers/compare/azure-v1.1.1...azure-v1.1.2) (2026-12-25)
 
 
