@@ -1,0 +1,49 @@
+#cloud-config
+hostname: {{quote .VMName}}
+manage_etc_hosts: true
+ssh_pwauth: false
+users:
+  - name: {{quote .SSHUser}}
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    ssh_authorized_keys:
+      - {{quote .SSHPublicKey}}
+write_files:
+  - path: /usr/local/sbin/devsy-podman-bootstrap
+    permissions: '0700'
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      stage=platform
+      trap 'echo "devsy bootstrap failed at ${stage}; inspect /var/log/cloud-init-output.log" >&2' ERR
+      . /etc/os-release
+      if [[ "$ID" != rocky || "$VERSION_ID" != 10* ]]; then
+        echo 'devsy bootstrap requires a Rocky Linux 10 cloud image' >&2
+        exit 1
+      fi
+      stage=packages
+      dnf -y --setopt=retries=3 install podman qemu-guest-agent curl
+      stage=compose
+      compose_arch="$(uname -m)"
+      case "$compose_arch" in
+        x86_64) compose_asset=x86_64; compose_sha=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359 ;;
+        aarch64) compose_asset=aarch64; compose_sha=e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce ;;
+        *) echo "unsupported Compose guest architecture: $compose_arch" >&2; exit 1 ;;
+      esac
+      compose_url="https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-linux-${compose_asset}"
+      curl --fail --location --retry 3 "$compose_url" -o /usr/local/bin/docker-compose
+      printf '%s  %s\n' "$compose_sha" /usr/local/bin/docker-compose | sha256sum --check --status
+      chmod 0755 /usr/local/bin/docker-compose
+      stage=configuration
+      install -m 0755 -d /etc/containers/containers.conf.d /etc/containers/registries.conf.d
+      printf '[containers]\nlabel = false\n' > /etc/containers/containers.conf.d/50-devsy.conf
+      printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "permissive"\n' > /etc/containers/registries.conf.d/999-devsy.conf
+      printf '#!/bin/sh\nif [ "${1-}" = compose ]; then\n  shift\n  exec sudo -n env DOCKER_HOST=unix:///run/podman/podman.sock /usr/local/bin/docker-compose "$@"\nfi\nexec sudo -n /usr/bin/podman "$@"\n' > /usr/local/bin/devsy-podman
+      chmod 0755 /usr/local/bin/devsy-podman
+      stage=services
+      systemctl enable --now qemu-guest-agent podman.socket
+      /usr/local/bin/devsy-podman info >/dev/null
+      echo 'devsy bootstrap: complete'
+runcmd:
+  - [timeout, '--kill-after=30', '840', /usr/local/sbin/devsy-podman-bootstrap]

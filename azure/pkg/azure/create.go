@@ -33,12 +33,12 @@ func createVirtualNetwork(
 	}
 
 	parameters := armnetwork.VirtualNetwork{
-		Location: to.Ptr(azureProvider.Config.Zone),
+		Location: new(azureProvider.Config.Zone),
 		Tags:     azureProvider.Config.Tags,
 		Properties: &armnetwork.VirtualNetworkPropertiesFormat{
 			AddressSpace: &armnetwork.AddressSpace{
 				AddressPrefixes: []*string{
-					to.Ptr("10.1.0.0/16"), // example 10.1.0.0/16
+					new("10.1.0.0/16"), // example 10.1.0.0/16
 				},
 			},
 		},
@@ -75,7 +75,7 @@ func createSubnets(ctx context.Context, azureProvider *AzureProvider) (*armnetwo
 
 	parameters := armnetwork.Subnet{
 		Properties: &armnetwork.SubnetPropertiesFormat{
-			AddressPrefix: to.Ptr("10.1.10.0/24"),
+			AddressPrefix: new("10.1.10.0/24"),
 		},
 	}
 
@@ -113,7 +113,7 @@ func createNetworkSecurityGroup(
 	}
 
 	parameters := armnetwork.SecurityGroup{
-		Location: to.Ptr(azureProvider.Config.Zone),
+		Location: new(azureProvider.Config.Zone),
 		Tags:     azureProvider.Config.Tags,
 		Properties: &armnetwork.SecurityGroupPropertiesFormat{
 			SecurityRules: []*armnetwork.SecurityRule{
@@ -180,17 +180,17 @@ func sshRule(
 	label string,
 ) *armnetwork.SecurityRule {
 	return &armnetwork.SecurityRule{
-		Name: to.Ptr(name),
+		Name: new(name),
 		Properties: &armnetwork.SecurityRulePropertiesFormat{
-			SourceAddressPrefix:      to.Ptr("0.0.0.0/0"),
-			SourcePortRange:          to.Ptr("*"),
-			DestinationAddressPrefix: to.Ptr("0.0.0.0/0"),
-			DestinationPortRange:     to.Ptr("22"),
+			SourceAddressPrefix:      new("0.0.0.0/0"),
+			SourcePortRange:          new("*"),
+			DestinationAddressPrefix: new("0.0.0.0/0"),
+			DestinationPortRange:     new("22"),
 			Protocol:                 to.Ptr(armnetwork.SecurityRuleProtocolTCP),
 			Access:                   to.Ptr(armnetwork.SecurityRuleAccessAllow),
 			Priority:                 to.Ptr[int32](100),
-			Description:              to.Ptr("devsy network security group " + label + " port 22"),
-			Direction:                to.Ptr(dir),
+			Description:              new("devsy network security group " + label + " port 22"),
+			Direction:                new(dir),
 		},
 	}
 }
@@ -209,7 +209,7 @@ func createPublicIP(
 	}
 
 	parameters := armnetwork.PublicIPAddress{
-		Location: to.Ptr(azureProvider.Config.Zone),
+		Location: new(azureProvider.Config.Zone),
 		Tags:     azureProvider.Config.Tags,
 		Properties: &armnetwork.PublicIPAddressPropertiesFormat{
 			PublicIPAllocationMethod: to.Ptr(
@@ -257,26 +257,26 @@ func createNetWorkInterface(
 	}
 
 	parameters := armnetwork.Interface{
-		Location: to.Ptr(azureProvider.Config.Zone),
+		Location: new(azureProvider.Config.Zone),
 		Tags:     azureProvider.Config.Tags,
 		Properties: &armnetwork.InterfacePropertiesFormat{
 			// NetworkSecurityGroup:
 			IPConfigurations: []*armnetwork.InterfaceIPConfiguration{
 				{
-					Name: to.Ptr("ipConfig"),
+					Name: new("ipConfig"),
 					Properties: &armnetwork.InterfaceIPConfigurationPropertiesFormat{
 						PrivateIPAllocationMethod: to.Ptr(armnetwork.IPAllocationMethodDynamic),
 						Subnet: &armnetwork.Subnet{
-							ID: to.Ptr(params.subnetID),
+							ID: new(params.subnetID),
 						},
 						PublicIPAddress: &armnetwork.PublicIPAddress{
-							ID: to.Ptr(params.publicIPID),
+							ID: new(params.publicIPID),
 						},
 					},
 				},
 			},
 			NetworkSecurityGroup: &armnetwork.SecurityGroup{
-				ID: to.Ptr(params.networkSecurityGroupID),
+				ID: new(params.networkSecurityGroupID),
 			},
 		},
 	}
@@ -354,7 +354,7 @@ func buildVirtualMachineParameters(
 		return armcompute.VirtualMachine{}, err
 	}
 	return armcompute.VirtualMachine{
-		Location: to.Ptr(azureProvider.Config.Zone),
+		Location: new(azureProvider.Config.Zone),
 		Tags:     azureProvider.Config.Tags,
 		Identity: &armcompute.VirtualMachineIdentity{
 			Type: to.Ptr(armcompute.ResourceIdentityTypeSystemAssigned),
@@ -362,7 +362,7 @@ func buildVirtualMachineParameters(
 		Properties: &armcompute.VirtualMachineProperties{
 			StorageProfile: buildStorageProfile(azureProvider.Config),
 			HardwareProfile: &armcompute.HardwareProfile{
-				VMSize: to.Ptr(
+				VMSize: new(
 					armcompute.VirtualMachineSizeTypes(azureProvider.Config.MachineType),
 				),
 			},
@@ -375,35 +375,35 @@ func buildVirtualMachineParameters(
 func buildStorageProfile(cfg *options.Options) *armcompute.StorageProfile {
 	return &armcompute.StorageProfile{
 		ImageReference: &armcompute.ImageReference{
-			Offer:     to.Ptr(cfg.DiskImage.Offer),
-			Publisher: to.Ptr(cfg.DiskImage.Publisher),
-			SKU:       to.Ptr(cfg.DiskImage.SKU),
-			Version:   to.Ptr(cfg.DiskImage.Version),
+			Offer:     new(cfg.DiskImage.Offer),
+			Publisher: new(cfg.DiskImage.Publisher),
+			SKU:       new(cfg.DiskImage.SKU),
+			Version:   new(cfg.DiskImage.Version),
 		},
 		OSDisk: &armcompute.OSDisk{
-			Name:         to.Ptr(cfg.MachineID + "-disk"),
+			Name:         new(cfg.MachineID + "-disk"),
 			CreateOption: to.Ptr(armcompute.DiskCreateOptionTypesFromImage),
 			Caching:      to.Ptr(armcompute.CachingTypesReadWrite),
 			ManagedDisk: &armcompute.ManagedDiskParameters{
-				StorageAccountType: to.Ptr(armcompute.StorageAccountTypes(cfg.DiskType)),
+				StorageAccountType: new(armcompute.StorageAccountTypes(cfg.DiskType)),
 			},
-			DiskSizeGB: to.Ptr(diskSizeGB(cfg.DiskSizeGB)),
+			DiskSizeGB: new(diskSizeGB(cfg.DiskSizeGB)),
 		},
 	}
 }
 
 func buildOSProfile(cfg *options.Options, publicKey []byte) *armcompute.OSProfile {
 	return &armcompute.OSProfile{
-		ComputerName:  to.Ptr(cfg.MachineID),
-		AdminUsername: to.Ptr(adminUsername),
-		CustomData:    to.Ptr(cfg.CustomData),
+		ComputerName:  new(cfg.MachineID),
+		AdminUsername: new(adminUsername),
+		CustomData:    new(cfg.CustomData),
 		LinuxConfiguration: &armcompute.LinuxConfiguration{
-			DisablePasswordAuthentication: to.Ptr(true),
+			DisablePasswordAuthentication: new(true),
 			SSH: &armcompute.SSHConfiguration{
 				PublicKeys: []*armcompute.SSHPublicKey{
 					{
-						Path:    to.Ptr("/home/" + adminUsername + "/.ssh/authorized_keys"),
-						KeyData: to.Ptr(string(publicKey)),
+						Path:    new("/home/" + adminUsername + "/.ssh/authorized_keys"),
+						KeyData: new(string(publicKey)),
 					},
 				},
 			},
@@ -414,7 +414,7 @@ func buildOSProfile(cfg *options.Options, publicKey []byte) *armcompute.OSProfil
 func buildNetworkProfile(networkInterfaceID string) *armcompute.NetworkProfile {
 	return &armcompute.NetworkProfile{
 		NetworkInterfaces: []*armcompute.NetworkInterfaceReference{
-			{ID: to.Ptr(networkInterfaceID)},
+			{ID: new(networkInterfaceID)},
 		},
 	}
 }

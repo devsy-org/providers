@@ -255,16 +255,12 @@ func (s *clientSuite) registryIndex() v1.ImageIndex {
 	return mutate.AppendManifests(
 		empty.Index,
 		mutate.IndexAddendum{
-			Add: other,
-			Descriptor: v1.Descriptor{
-				Platform: &v1.Platform{OS: testLinux, Architecture: otherArch},
-			},
+			Add:      other,
+			Platform: &v1.Platform{OS: testLinux, Architecture: otherArch},
 		},
 		mutate.IndexAddendum{
-			Add: image,
-			Descriptor: v1.Descriptor{
-				Platform: &v1.Platform{OS: testLinux, Architecture: runtime.GOARCH},
-			},
+			Add:      image,
+			Platform: &v1.Platform{OS: testLinux, Architecture: runtime.GOARCH},
 		},
 	)
 }

@@ -104,6 +104,13 @@
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": false
     },
+    "hetzner": {
+      "component": "hetzner",
+      "initial-version": "0.1.0",
+      "changelog-path": "CHANGELOG.md",
+      "bump-minor-pre-major": true,
+      "bump-patch-for-minor-pre-major": true
+    },
     "kubernetes": {
       "component": "kubernetes",
       "changelog-path": "CHANGELOG.md",

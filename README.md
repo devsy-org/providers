@@ -13,6 +13,7 @@ Source for the external [Devsy](https://github.com/devsy-org/devsy) providers. E
 | [ecs](./ecs) | [devsy-provider-ecs](https://github.com/devsy-org/devsy-provider-ecs/releases) |
 | [gcloud](./gcloud) | [devsy-provider-gcloud](https://github.com/devsy-org/devsy-provider-gcloud/releases) |
 | [harvester](./harvester) | [devsy-provider-harvester](https://github.com/devsy-org/devsy-provider-harvester/releases) |
+| [hetzner](./hetzner) | [devsy-provider-hetzner](https://github.com/devsy-org/devsy-provider-hetzner/releases) |
 | [kubernetes](./kubernetes) | [devsy-provider-kubernetes](https://github.com/devsy-org/devsy-provider-kubernetes/releases) |
 | [lima](./lima) | [devsy-provider-lima](https://github.com/devsy-org/devsy-provider-lima/releases) |
 | [microsandbox](./microsandbox) | [devsy-provider-microsandbox](https://github.com/devsy-org/devsy-provider-microsandbox/releases) |

@@ -218,8 +218,7 @@ func (c *Client) Get(ctx context.Context, name string) (*computepb.Instance, err
 		Zone:     c.Zone,
 	})
 	if err != nil {
-		var apiErr *apierror.APIError
-		if errors.As(err, &apiErr) {
+		if apiErr, ok := errors.AsType[*apierror.APIError](err); ok {
 			var googleErr *googleapi.Error
 			if errors.As(apiErr.Unwrap(), &googleErr) && googleErr.Code == 404 {
 				return nil, nil

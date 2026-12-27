@@ -1,0 +1,93 @@
+name: orbstack
+version: v0.0.0
+description: Devsy on OrbStack machines.
+optionGroups:
+- name: Machine options
+  defaultVisible: true
+  options:
+  - ORBSTACK_DISTRO
+  - ORBSTACK_VERSION
+  - ORBSTACK_ARCH
+  - ORBSTACK_CPUS
+  - ORBSTACK_MEMORY
+  - ORBSTACK_DISK
+  - ORBSTACK_ISOLATED
+- name: Agent options
+  options:
+  - ORBSTACK_PATH
+  - AGENT_PATH
+  - INACTIVITY_TIMEOUT
+  - INJECT_DOCKER_CREDENTIALS
+  - INJECT_GIT_CREDENTIALS
+options:
+  AGENT_PATH:
+    description: The path where to inject the Devsy agent inside the machine.
+    default: /tmp/devsy
+  INACTIVITY_TIMEOUT:
+    description: If defined, automatically stops the machine after the inactivity period.
+    default: 10m
+  INJECT_DOCKER_CREDENTIALS:
+    description: If Devsy should inject docker credentials into the machine.
+    default: "true"
+  INJECT_GIT_CREDENTIALS:
+    description: If Devsy should inject git credentials into the machine.
+    default: "true"
+  ORBSTACK_ARCH:
+    description: CPU architecture. Empty uses the host architecture.
+    suggestions:
+    - arm64
+    - amd64
+  ORBSTACK_CPUS:
+    description: CPU core limit for the machine. Empty uses the OrbStack default.
+  ORBSTACK_DISK:
+    description: Disk limit for the machine, e.g. 64G. Empty uses the OrbStack default.
+  ORBSTACK_DISTRO:
+    description: Linux distribution for the machine.
+    default: ubuntu
+    suggestions:
+    - ubuntu
+    - debian
+    - fedora
+    - alma
+    - centos
+    - alpine
+    - arch
+  ORBSTACK_ISOLATED:
+    description: Create an isolated machine (disables host file sharing and integration). Recommended for a clean workspace boundary.
+    default: "true"
+  ORBSTACK_MEMORY:
+    description: Memory limit for the machine, e.g. 4G. Empty uses the OrbStack default.
+  ORBSTACK_PATH:
+    description: Path to the orbctl binary.
+    default: orbctl
+  ORBSTACK_VERSION:
+    description: Distro version (e.g. 24.04). Empty uses the latest.
+agent:
+  path: ${AGENT_PATH}
+  driver: docker
+  docker:
+    path: docker
+    install: "false"
+  inactivityTimeout: ${INACTIVITY_TIMEOUT}
+  injectGitCredentials: ${INJECT_GIT_CREDENTIALS}
+  injectDockerCredentials: ${INJECT_DOCKER_CREDENTIALS}
+  exec:
+    shutdown: sudo shutdown -h now || shutdown -h now
+binaries:
+  ORBSTACK_PROVIDER:
+  - os: darwin
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-orbstack/releases/download/v0.0.0/devsy-provider-orbstack-darwin-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: darwin
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-orbstack/releases/download/v0.0.0/devsy-provider-orbstack-darwin-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: ${ORBSTACK_PROVIDER} command
+  create: ${ORBSTACK_PROVIDER} create
+  delete: ${ORBSTACK_PROVIDER} delete
+  init: ${ORBSTACK_PROVIDER} init
+  start: ${ORBSTACK_PROVIDER} start
+  status: ${ORBSTACK_PROVIDER} status
+  stop: ${ORBSTACK_PROVIDER} stop

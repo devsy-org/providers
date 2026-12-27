@@ -52,7 +52,7 @@ func init() {
 				mustFixture(json.NewEncoder(f).Encode(os.Args[1:]))
 				mustFixture(f.Close())
 			}
-			for _, target := range strings.Split(os.Getenv("HARVESTER_TEST_DELETE_FAILURES"), ",") {
+			for target := range strings.SplitSeq(os.Getenv("HARVESTER_TEST_DELETE_FAILURES"), ",") {
 				if target != "" && strings.Contains(args, " "+target+" ") {
 					mustFixtureResult(os.Stderr.WriteString("permission denied deleting " + target))
 					os.Exit(7)
@@ -247,7 +247,7 @@ func deleteFixture(state string, args []string) {
 		_, _ = os.Stdout.Write(data)
 		return
 	}
-	for _, target := range strings.Split(os.Getenv("HARVESTER_TEST_DELETE_FAILURES"), ",") {
+	for target := range strings.SplitSeq(os.Getenv("HARVESTER_TEST_DELETE_FAILURES"), ",") {
 		if target == event.Name {
 			_, _ = os.Stderr.WriteString("permission denied deleting " + target)
 			os.Exit(7)
@@ -300,7 +300,7 @@ func readDeleteEvents(t *testing.T, path string) []deleteEvent {
 		t.Fatal(err)
 	}
 	var events []deleteEvent
-	for _, line := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
 		var event deleteEvent
 		if err := json.Unmarshal([]byte(line), &event); err != nil {
 			t.Fatal(err)
@@ -566,7 +566,7 @@ func TestDeleteReportsDiskFailuresAndContinuesCleanup(t *testing.T) {
 			if err == nil || strings.Contains(stderr, "VM and PVC deletion confirmed") {
 				t.Fatalf("cleanup incorrectly succeeded: %q %q %v", out, stderr, err)
 			}
-			for _, name := range strings.Split(failures, ",") {
+			for name := range strings.SplitSeq(failures, ",") {
 				if !strings.Contains(stderr, name) {
 					t.Fatalf("missing %s: %q", name, stderr)
 				}

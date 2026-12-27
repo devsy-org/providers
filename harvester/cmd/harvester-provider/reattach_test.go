@@ -51,7 +51,7 @@ func assertNoDefinitionWrites(t *testing.T, vmFile, callsFile, original string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range strings.Split(strings.TrimSpace(string(calls)), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(string(calls)), "\n") {
 		var args []string
 		if err := json.Unmarshal([]byte(line), &args); err != nil {
 			t.Fatal(err)

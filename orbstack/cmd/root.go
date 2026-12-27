@@ -42,8 +42,7 @@ func initLogger() {
 func Execute() {
 	initLogger()
 	if err := BuildRoot().Execute(); err != nil {
-		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
+		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			os.Exit(exitErr.ExitCode())
 		}
 		log.Errorf("%v", err)

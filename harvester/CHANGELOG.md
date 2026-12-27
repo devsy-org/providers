@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/devsy-org/providers/compare/harvester-v1.3.0...harvester-v1.4.0) (2026-12-25)
+
+
+### Features
+
+* **harvester:** add Rocky 10 Podman Compose profile ([#55](https://github.com/devsy-org/providers/issues/55)) ([67aef13](https://github.com/devsy-org/providers/commit/67aef1371335efb65295444963006a17e5ad9596))
+
 ## [1.3.0](https://github.com/devsy-org/providers/compare/harvester-v1.2.1...harvester-v1.3.0) (2026-12-24)
 
 

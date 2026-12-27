@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.2](https://github.com/devsy-org/providers/compare/azure-v1.1.1...azure-v1.1.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **azure:** clean up only what this machine's own create made (not tried on a real cloud account) ([#51](https://github.com/devsy-org/providers/issues/51)) ([88eb5dd](https://github.com/devsy-org/providers/commit/88eb5dd4bf633624aff9e96e97ee9148ed23ddb8))
+* managed identity was not covered by testing ([88eb5dd](https://github.com/devsy-org/providers/commit/88eb5dd4bf633624aff9e96e97ee9148ed23ddb8))
+* to go back to the previous version run `devsy provider set-source azure devsy-org/devsy-provider-azure@v1.1.1` (use your provider's name) ([88eb5dd](https://github.com/devsy-org/providers/commit/88eb5dd4bf633624aff9e96e97ee9148ed23ddb8))
+
 ## [1.1.1](https://github.com/devsy-org/providers/compare/azure-v1.1.0...azure-v1.1.1) (2026-12-25)
 
 

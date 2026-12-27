@@ -151,7 +151,7 @@ func (p *EcsProvider) stopTask(ctx context.Context, workspaceId string) error {
 		log.Infof("Stopping task...")
 		_, err = p.client.StopTask(ctx, &ecs.StopTaskInput{
 			Task:    task.TaskArn,
-			Cluster: options.Ptr(p.Config.ClusterID),
+			Cluster: new(p.Config.ClusterID),
 		})
 		if err != nil {
 			return fmt.Errorf("stop task: %w", err)
@@ -163,10 +163,10 @@ func (p *EcsProvider) stopTask(ctx context.Context, workspaceId string) error {
 
 func (p *EcsProvider) getTaskID(ctx context.Context, workspaceId string) (*types.Task, error) {
 	runningTaskArns, err := p.client.ListTasks(ctx, &ecs.ListTasksInput{
-		Cluster:       options.Ptr(p.Config.ClusterID),
-		Family:        options.Ptr("devsy-" + workspaceId),
+		Cluster:       new(p.Config.ClusterID),
+		Family:        new("devsy-" + workspaceId),
 		DesiredStatus: types.DesiredStatusRunning,
-		MaxResults:    options.Ptr(int32(10)),
+		MaxResults:    new(int32(10)),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list running tasks: %w", err)
@@ -176,10 +176,10 @@ func (p *EcsProvider) getTaskID(ctx context.Context, workspaceId string) (*types
 	taskArns := runningTaskArns.TaskArns
 	if len(taskArns) == 0 {
 		stoppedTaskArns, err := p.client.ListTasks(ctx, &ecs.ListTasksInput{
-			Cluster:       options.Ptr(p.Config.ClusterID),
-			Family:        options.Ptr("devsy-" + workspaceId),
+			Cluster:       new(p.Config.ClusterID),
+			Family:        new("devsy-" + workspaceId),
 			DesiredStatus: types.DesiredStatusStopped,
-			MaxResults:    options.Ptr(int32(10)),
+			MaxResults:    new(int32(10)),
 		})
 		if err != nil {
 			return nil, fmt.Errorf("list stopped tasks: %w", err)
@@ -194,7 +194,7 @@ func (p *EcsProvider) getTaskID(ctx context.Context, workspaceId string) (*types
 	// get tasks
 	tasks, err := p.client.DescribeTasks(ctx, &ecs.DescribeTasksInput{
 		Tasks:   taskArns,
-		Cluster: options.Ptr(p.Config.ClusterID),
+		Cluster: new(p.Config.ClusterID),
 	})
 	switch {
 	case err != nil:
@@ -226,9 +226,9 @@ func (p *EcsProvider) startTask(ctx context.Context, workspaceId string) error {
 
 	log.Infof("Running Task...")
 	taskOutput, err := p.client.RunTask(ctx, &ecs.RunTaskInput{
-		TaskDefinition:       options.Ptr(taskDefinitionID),
-		Cluster:              options.Ptr(p.Config.ClusterID),
-		Count:                options.Ptr(int32(1)),
+		TaskDefinition:       new(taskDefinitionID),
+		Cluster:              new(p.Config.ClusterID),
+		Count:                new(int32(1)),
 		EnableExecuteCommand: true,
 		LaunchType:           types.LaunchType(p.Config.LaunchType),
 		NetworkConfiguration: &types.NetworkConfiguration{

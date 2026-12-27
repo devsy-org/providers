@@ -231,10 +231,8 @@ func (k *KubernetesDriver) resolveMetadata(
 
 func (k *KubernetesDriver) loadPodTemplate() (*corev1.Pod, error) {
 	pod := &corev1.Pod{
-		TypeMeta: metav1.TypeMeta{
-			Kind:       "Pod",
-			APIVersion: corev1.SchemeGroupVersion.String(),
-		},
+		Kind:       "Pod",
+		APIVersion: corev1.SchemeGroupVersion.String(),
 		Spec: corev1.PodSpec{
 			RestartPolicy: corev1.RestartPolicyNever,
 		},
@@ -583,10 +581,8 @@ func getVolumes(pod *corev1.Pod, id string) []corev1.Volume {
 	volumes := []corev1.Volume{
 		{
 			Name: "devsy",
-			VolumeSource: corev1.VolumeSource{
-				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: id,
-				},
+			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+				ClaimName: id,
 			},
 		},
 	}

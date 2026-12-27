@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -63,6 +64,9 @@ func load() config {
 }
 
 func runtimeName(c config) string {
+	if c.CloudInitProfile == profileRockyCompose {
+		return "Podman and Compose"
+	}
 	if c.ContainerRuntime == runtimePodman {
 		return "Podman"
 	}
@@ -480,7 +484,8 @@ func reuseExistingVM(c *config) (bool, error) {
 	// Bootstrap options apply only at creation. Reattachment follows the VM's
 	// original profile even if the saved provider configuration has changed.
 	c.CloudInitProfile = vm.Metadata.Annotations["devsy.sh/cloud-init-profile"]
-	if c.CloudInitProfile != "" && c.CloudInitProfile != profileUbuntuDocker && c.CloudInitProfile != profileRockyPodman {
+	supported := []string{"", profileUbuntuDocker, profileRockyPodman, profileRockyCompose}
+	if !slices.Contains(supported, c.CloudInitProfile) {
 		return false, errors.New("existing VM has an unsupported cloud-init profile; use the provider version that created it")
 	}
 	c.ContainerRuntime = vm.Metadata.Annotations[runtimeAnnotation]
@@ -672,6 +677,12 @@ func probeGuest(ctx context.Context, c config, host string) error {
 				return errPodmanMissing
 			case c.ContainerRuntime == runtimePodman && exit.ExitCode() == exitPodmanFailing:
 				return errPodmanFailing
+			case c.CloudInitProfile == profileRockyCompose && exit.ExitCode() == exitPodmanAPIFailing:
+				return errPodmanAPIFailing
+			case c.CloudInitProfile == profileRockyCompose && exit.ExitCode() == exitComposeMissing:
+				return errComposeMissing
+			case c.CloudInitProfile == profileRockyCompose && exit.ExitCode() == exitComposeFailing:
+				return errComposeFailing
 			}
 		}
 		if strings.Contains(string(out), "REMOTE HOST IDENTIFICATION HAS CHANGED") || strings.Contains(string(out), "Host key verification failed") {

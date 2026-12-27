@@ -72,8 +72,8 @@ options:
   HARVESTER_SSH_PUBLIC_KEY:
     description: SSH public key to inject through cloud-init in manual mode.
   HARVESTER_CLOUD_INIT_PROFILE:
-    description: Opt-in bootstrap for a fresh cloud image, Ubuntu 24.04 with Docker or Rocky Linux 9 with rootful Podman. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources.
-    suggestions: [ubuntu-24.04-docker-v1, rocky-9-podman-v1]
+    description: "Opt-in bootstrap for a fresh cloud image: Ubuntu 24.04 with Docker, Rocky Linux 9 with rootful Podman, or Rocky Linux 10 with rootful Podman and Compose. Needs managed mode or a public SSH key; mutually exclusive with other complete cloud-init sources."
+    suggestions: [ubuntu-24.04-docker-v1, rocky-9-podman-v1, rocky-10-podman-compose-v1]
   HARVESTER_GUEST_READY_TIMEOUT:
     description: How long to wait for the guest IP, SSH and the container runtime after the VM is running, from 1s to 1h. Empty uses 90s for custom cloud-init and 15m for a bundled profile.
     global: true
@@ -85,7 +85,7 @@ options:
     description: Container runtime command in the VM, managed by the provider.
     hidden: true
     cache: 0s
-    command: 'if [ "${HARVESTER_CONTAINER_RUNTIME}" = podman ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-9-podman-v1 ]; then printf /usr/local/bin/devsy-podman; else printf docker; fi'
+    command: 'if [ "${HARVESTER_CONTAINER_RUNTIME}" = podman ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-9-podman-v1 ] || [ "${HARVESTER_CLOUD_INIT_PROFILE}" = rocky-10-podman-compose-v1 ]; then printf /usr/local/bin/devsy-podman; else printf docker; fi'
   HARVESTER_CLOUD_INIT_TEMPLATE:
     description: Harvester cloud-init ConfigMap reference (NAMESPACE/NAME or NAME in the VM namespace). Reads data.cloudInit using this provider kubeconfig/context.
   HARVESTER_USER_DATA_FILE:

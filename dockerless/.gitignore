@@ -3,7 +3,7 @@
 .DS_Store
 /release
 /dist
-provider
+/provider
 devsy-provider-dockerless
 
 # The rootless helper binaries are downloaded at release time into ./bin.

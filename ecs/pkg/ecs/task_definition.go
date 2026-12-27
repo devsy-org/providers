@@ -12,7 +12,6 @@ import (
 	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/providers/ecs/pkg/hash"
 	"github.com/devsy-org/providers/ecs/pkg/inject"
-	"github.com/devsy-org/providers/ecs/pkg/options"
 )
 
 func (p *EcsProvider) registerTaskDefinition(
@@ -42,11 +41,11 @@ func (p *EcsProvider) registerTaskDefinition(
 		ContainerDefinitions: []types.ContainerDefinition{
 			containerDefinition,
 		},
-		TaskRoleArn:      options.Ptr(p.Config.TaskRoleARN),
-		ExecutionRoleArn: options.Ptr(p.Config.ExecutionRoleARN),
-		Family:           options.Ptr("devsy-" + workspaceId),
-		Cpu:              options.Ptr(p.Config.TaskCpu),
-		Memory:           options.Ptr(p.Config.TaskMemory),
+		TaskRoleArn:      new(p.Config.TaskRoleARN),
+		ExecutionRoleArn: new(p.Config.ExecutionRoleARN),
+		Family:           new("devsy-" + workspaceId),
+		Cpu:              new(p.Config.TaskCpu),
+		Memory:           new(p.Config.TaskMemory),
 		NetworkMode:      types.NetworkModeAwsvpc,
 		RequiresCompatibilities: []types.Compatibility{
 			types.Compatibility(p.Config.LaunchType),
@@ -92,14 +91,14 @@ func (p *EcsProvider) ensureRoleARNs(ctx context.Context) error {
 
 func buildVolumes(workspaceId string, runOptions *driver.RunOptions) []types.Volume {
 	dockerVolumeConfiguration := &types.DockerVolumeConfiguration{
-		Autoprovision: options.Ptr(true),
-		Driver:        options.Ptr("local"),
+		Autoprovision: new(true),
+		Driver:        new("local"),
 		Scope:         "shared",
 	}
 
 	volumes := []types.Volume{
 		{
-			Name:                      options.Ptr("devsy-" + workspaceId),
+			Name:                      new("devsy-" + workspaceId),
 			DockerVolumeConfiguration: dockerVolumeConfiguration,
 		},
 	}
@@ -109,7 +108,7 @@ func buildVolumes(workspaceId string, runOptions *driver.RunOptions) []types.Vol
 		}
 
 		volumes = append(volumes, types.Volume{
-			Name:                      options.Ptr(volumeName(workspaceId, mount.Source)),
+			Name:                      new(volumeName(workspaceId, mount.Source)),
 			DockerVolumeConfiguration: dockerVolumeConfiguration,
 		})
 	}
@@ -125,8 +124,8 @@ func (p *EcsProvider) getTaskDefinitionArn(
 
 	// list existing task definitions
 	output, err := p.client.ListTaskDefinitions(ctx, &ecs.ListTaskDefinitionsInput{
-		FamilyPrefix: options.Ptr(taskDefinitionID),
-		MaxResults:   options.Ptr(int32(10)),
+		FamilyPrefix: new(taskDefinitionID),
+		MaxResults:   new(int32(10)),
 	})
 	if err != nil {
 		return "", err
@@ -145,11 +144,11 @@ func (p *EcsProvider) getContainerDefinition(
 	runOptions *driver.RunOptions,
 ) (types.ContainerDefinition, error) {
 	retDefinition := types.ContainerDefinition{
-		Name:      options.Ptr("devsy"),
+		Name:      new("devsy"),
 		Image:     &runOptions.Image,
-		Essential: options.Ptr(true),
+		Essential: new(true),
 		LinuxParameters: &types.LinuxParameters{
-			InitProcessEnabled: options.Ptr(true),
+			InitProcessEnabled: new(true),
 		},
 		Environment: buildEnvironment(runOptions),
 	}
@@ -189,8 +188,8 @@ func buildEnvironment(runOptions *driver.RunOptions) []types.KeyValuePair {
 	environment := make([]types.KeyValuePair, 0, len(runOptions.Env))
 	for k, v := range runOptions.Env {
 		environment = append(environment, types.KeyValuePair{
-			Name:  options.Ptr(k),
-			Value: options.Ptr(v),
+			Name:  new(k),
+			Value: new(v),
 		})
 	}
 
@@ -200,8 +199,8 @@ func buildEnvironment(runOptions *driver.RunOptions) []types.KeyValuePair {
 func buildMountPoints(workspaceId string, runOptions *driver.RunOptions) []types.MountPoint {
 	mountPoints := []types.MountPoint{
 		{
-			ContainerPath: options.Ptr("/workspaces"),
-			SourceVolume:  options.Ptr("devsy-" + workspaceId),
+			ContainerPath: new("/workspaces"),
+			SourceVolume:  new("devsy-" + workspaceId),
 		},
 	}
 	for _, mount := range runOptions.Mounts {
@@ -210,8 +209,8 @@ func buildMountPoints(workspaceId string, runOptions *driver.RunOptions) []types
 		}
 
 		mountPoints = append(mountPoints, types.MountPoint{
-			ContainerPath: options.Ptr(mount.Target),
-			SourceVolume:  options.Ptr(volumeName(workspaceId, mount.Source)),
+			ContainerPath: new(mount.Target),
+			SourceVolume:  new(volumeName(workspaceId, mount.Source)),
 		})
 	}
 
@@ -227,8 +226,8 @@ func (p *EcsProvider) deleteTaskDefinition(ctx context.Context, workspaceId stri
 
 	// list existing task definitions
 	output, err := p.client.ListTaskDefinitions(ctx, &ecs.ListTaskDefinitionsInput{
-		FamilyPrefix: options.Ptr(taskDefinitionID),
-		MaxResults:   options.Ptr(int32(10)),
+		FamilyPrefix: new(taskDefinitionID),
+		MaxResults:   new(int32(10)),
 	})
 	if err != nil {
 		return err
@@ -261,8 +260,8 @@ func (p *EcsProvider) deleteTaskDefinition(ctx context.Context, workspaceId stri
 func getTags(workspaceId string) []types.Tag {
 	return []types.Tag{
 		{
-			Key:   options.Ptr("devsy-workspace-id"),
-			Value: options.Ptr(workspaceId),
+			Key:   new("devsy-workspace-id"),
+			Value: new(workspaceId),
 		},
 	}
 }

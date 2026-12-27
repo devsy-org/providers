@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -105,15 +108,22 @@ func TestManagedKeyLifecycle(t *testing.T) {
 }
 
 func TestBundledPodmanProfileSelectsPodmanReadiness(t *testing.T) {
-	exe := lifecycleFixture(t)
-	t.Setenv("HARVESTER_USER_DATA", "")
-	t.Setenv("HARVESTER_CLOUD_INIT_PROFILE", profileRockyPodman)
-	t.Setenv("HARVESTER_SSH_MODE", sshModeManaged)
-	t.Setenv("HARVESTER_VM_NAME", "machine-1")
-	t.Setenv("HARVESTER_TEST_VM_PHASE", "Running")
-	_, stderr, err := runLifecycleFixture(t, exe, "create")
-	if err != nil || !strings.Contains(stderr, "SSH and Podman are ready") {
-		t.Fatalf("create: %v %s", err, stderr)
+	for _, tc := range []struct{ profile, ready string }{
+		{profileRockyPodman, "SSH and Podman are ready"},
+		{profileRockyCompose, "SSH and Podman and Compose are ready"},
+	} {
+		t.Run(tc.profile, func(t *testing.T) {
+			exe := lifecycleFixture(t)
+			t.Setenv("HARVESTER_USER_DATA", "")
+			t.Setenv("HARVESTER_CLOUD_INIT_PROFILE", tc.profile)
+			t.Setenv("HARVESTER_SSH_MODE", sshModeManaged)
+			t.Setenv("HARVESTER_VM_NAME", "machine-1")
+			t.Setenv("HARVESTER_TEST_VM_PHASE", "Running")
+			_, stderr, err := runLifecycleFixture(t, exe, "create")
+			if err != nil || !strings.Contains(stderr, tc.ready) {
+				t.Fatalf("create: %v %s", err, stderr)
+			}
+		})
 	}
 }
 
@@ -147,8 +157,10 @@ func TestContainerRuntimeSelection(t *testing.T) {
 		{"", "", runtimeDocker},
 		{"", profileUbuntuDocker, runtimeDocker},
 		{"", profileRockyPodman, runtimePodman},
+		{"", profileRockyCompose, runtimePodman},
 		{"podman", "", runtimePodman},
 		{"docker", profileRockyPodman, ""},
+		{"docker", profileRockyCompose, ""},
 		{"podman", profileUbuntuDocker, ""},
 		{"nerdctl", "", ""},
 	} {
@@ -159,17 +171,57 @@ func TestContainerRuntimeSelection(t *testing.T) {
 	}
 }
 
-func TestRockyProfileRendersWithinKubeVirtLimit(t *testing.T) {
-	isolateUserDirs(t)
-	c := managedConfig()
-	c.CloudInitProfile, c.VMName = profileRockyPodman, strings.Repeat("a", 63)
-	key, err := temporaryPublicKey()
-	if err != nil {
-		t.Fatal(err)
+func TestRockyComposeReadinessChecksRootfulAPIAndDevsyComposeCommands(t *testing.T) {
+	probe := readinessProbe(config{
+		CloudInitProfile: profileRockyCompose,
+		ContainerRuntime: runtimePodman,
+	})
+	for _, check := range []string{
+		"sudo -n test -S /run/podman/podman.sock",
+		"sudo -n /usr/bin/podman --remote --url " + composeSocket + " info",
+		podmanPath + " compose >/dev/null",
+		podmanPath + " compose version --short",
+	} {
+		if !strings.Contains(probe, check) {
+			t.Errorf("Rocky Compose readiness is missing %q: %s", check, probe)
+		}
 	}
-	c.SSHPublicKey = key
-	data, err := renderBundledProfile(c)
-	if err != nil || !strings.Contains(data, podmanPath) || !strings.Contains(data, key) {
-		t.Fatalf("rocky profile: %v %s", err, data)
+	for _, tc := range []struct {
+		code int
+		want error
+	}{
+		{exitPodmanAPIFailing, errPodmanAPIFailing},
+		{exitComposeMissing, errComposeMissing},
+		{exitComposeFailing, errComposeFailing},
+	} {
+		lifecycleFixture(t)
+		t.Setenv("HARVESTER_TEST_SSH_EXIT_CODE", strconv.Itoa(tc.code))
+		c := config{
+			SSHPort: "22", SSHUser: "ubuntu",
+			CloudInitProfile: profileRockyCompose, ContainerRuntime: runtimePodman,
+		}
+		err := probeGuest(context.Background(), c, "192.0.2.10")
+		if !errors.Is(err, tc.want) {
+			t.Errorf("probe exit %d = %v, want %v", tc.code, err, tc.want)
+		}
+	}
+}
+
+func TestRockyProfileRendersWithinKubeVirtLimit(t *testing.T) {
+	for _, profile := range []string{profileRockyPodman, profileRockyCompose} {
+		t.Run(profile, func(t *testing.T) {
+			isolateUserDirs(t)
+			c := managedConfig()
+			c.CloudInitProfile, c.VMName = profile, strings.Repeat("a", 63)
+			key, err := temporaryPublicKey()
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.SSHPublicKey = key
+			data, err := renderBundledProfile(c)
+			if err != nil || !strings.Contains(data, podmanPath) || !strings.Contains(data, key) {
+				t.Fatalf("rocky profile: %v %s", err, data)
+			}
+		})
 	}
 }

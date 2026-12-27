@@ -2,7 +2,6 @@ package aws
 
 import (
 	"encoding/base64"
-	"fmt"
 	"strings"
 
 	"al.essio.dev/pkg/shellescape"
@@ -40,44 +39,19 @@ func hookSnippet(name string, value string) string {
 }
 
 func inlineHookSnippet(name, commands, tmpFile, logFile string) string {
-	encoded := base64.StdEncoding.EncodeToString([]byte(commands))
-
-	return fmt.Sprintf(`
-
-# --- Hook: %s ---
-echo "%s" | base64 -d > %s
-chmod +x %s
-/bin/sh %s >> %s 2>&1 || echo "WARNING: %s hook failed (see %s)" >&2
-rm -f %s`,
-		name,
-		encoded,
-		tmpFile,
-		tmpFile,
-		tmpFile, logFile,
-		name, logFile,
-		tmpFile,
+	return "\n\n" + renderScript(inlineHookScript,
+		"@NAME@", name,
+		"@ENCODED@", base64.StdEncoding.EncodeToString([]byte(commands)),
+		"@TMP@", tmpFile,
+		"@LOG@", logFile,
 	)
 }
 
 func s3HookSnippet(name, s3URI, tmpFile, logFile string) string {
-	safeURI := shellescape.Quote(s3URI)
-
-	return fmt.Sprintf(`
-
-# --- Hook: %s ---
-if aws s3 cp %s %s >> %s 2>&1; then
-  chmod +x %s
-  /bin/sh %s >> %s 2>&1 || echo "WARNING: %s hook failed (see %s)" >&2
-else
-  echo "WARNING: %s hook S3 download failed (see %s)" >&2
-fi
-rm -f %s`,
-		name,
-		safeURI, tmpFile, logFile,
-		tmpFile,
-		tmpFile, logFile,
-		name, logFile,
-		name, logFile,
-		tmpFile,
+	return "\n\n" + renderScript(s3HookScript,
+		"@NAME@", name,
+		"@URI@", shellescape.Quote(s3URI),
+		"@TMP@", tmpFile,
+		"@LOG@", logFile,
 	)
 }

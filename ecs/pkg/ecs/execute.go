@@ -17,7 +17,6 @@ import (
 	_ "github.com/aws/session-manager-plugin/src/sessionmanagerplugin/session/shellsession"
 	devsylog "github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/devsy/pkg/ssh"
-	"github.com/devsy-org/providers/ecs/pkg/options"
 	"github.com/google/uuid"
 	"github.com/pkg/errors"
 )
@@ -157,8 +156,8 @@ func getIDFromArn(arn string) string {
 func (p *EcsProvider) StartSession(target string, port int) error {
 	out, err := ssm.NewFromConfig(p.AwsConfig).
 		StartSession(context.Background(), &ssm.StartSessionInput{
-			Target:       options.Ptr(target),
-			DocumentName: options.Ptr("AWS-StartSSHSession"),
+			Target:       new(target),
+			DocumentName: new("AWS-StartSSHSession"),
 			Parameters: map[string][]string{
 				"portNumber": {strconv.Itoa(port)},
 			},

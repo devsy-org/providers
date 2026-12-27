@@ -183,9 +183,7 @@ func createEphemeralNamespace(client *k8s.Clientset) string {
 	)
 
 	_, err := client.CoreV1().Namespaces().Create(context.TODO(), &v1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: namespace,
-		},
+		Name: namespace,
 	}, metav1.CreateOptions{})
 
 	Expect(err).NotTo(HaveOccurred())
@@ -199,10 +197,8 @@ func deleteNamespace(client *k8s.Clientset, namespace string) {
 
 func createPod(client *k8s.Clientset, namespace, image string, pullSecretName ...string) {
 	pod := &v1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: namespace,
-		},
+		Name:      "test-pod",
+		Namespace: namespace,
 		Spec: v1.PodSpec{
 			Containers: []v1.Container{
 				{

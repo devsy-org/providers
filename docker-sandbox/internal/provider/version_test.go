@@ -145,13 +145,11 @@ func buildVersionFixture(t *testing.T, qualified, saved bool) versionFixture {
 	requireNoError(t, err)
 	running, removed := testUnitRunning, false
 	backend := versionBackend{
-		simulatedInventory: simulatedInventory{
-			sandbox: sbx.Sandbox{
-				ID:       r.SandboxID,
-				Name:     r.SandboxName,
-				State:    testUnitRunning,
-				Detached: true,
-			},
+		sandbox: sbx.Sandbox{
+			ID:       r.SandboxID,
+			Name:     r.SandboxName,
+			State:    testUnitRunning,
+			Detached: true,
 		},
 		state:      &running,
 		removed:    &removed,
