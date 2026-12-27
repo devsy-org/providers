@@ -2,10 +2,7 @@ package cmd
 
 import (
 	"context"
-	"fmt"
-	"strconv"
 
-	"github.com/devsy-org/providers/digitalocean/pkg/digitalocean"
 	"github.com/devsy-org/providers/digitalocean/pkg/options"
 	"github.com/spf13/cobra"
 )
@@ -19,13 +16,13 @@ func NewStartCmd() *cobra.Command {
 	startCmd := &cobra.Command{
 		Use:   "start",
 		Short: "Start an instance",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			options, err := options.FromEnv(false)
 			if err != nil {
 				return err
 			}
 
-			return cmd.Run(context.Background(), options)
+			return cmd.Run(cobraCmd.Context(), options)
 		},
 	}
 
@@ -34,15 +31,5 @@ func NewStartCmd() *cobra.Command {
 
 // Run runs the command logic
 func (cmd *StartCmd) Run(ctx context.Context, options *options.Options) error {
-	req, err := buildInstance(options)
-	if err != nil {
-		return err
-	}
-
-	diskSize, err := strconv.Atoi(options.DiskSize)
-	if err != nil {
-		return fmt.Errorf("parse disk size: %w", err)
-	}
-
-	return digitalocean.NewDigitalOcean(options.Token).Create(ctx, req, diskSize)
+	return newEngine(options).Start(ctx)
 }

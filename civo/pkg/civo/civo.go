@@ -2,11 +2,13 @@ package civo
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"slices"
 
 	"github.com/civo/civogo"
-	"github.com/devsy-org/devsy/pkg/client"
 	"github.com/devsy-org/providers/civo/pkg/options"
+	"github.com/devsy-org/providers/lib/machine"
 	"github.com/pkg/errors"
 )
 
@@ -101,84 +103,19 @@ func AccessToken() (string, error) {
 }
 
 func GetDevsyInstance(civoProvider *CivoProvider) (*civogo.Instance, error) {
-	return civoProvider.Client.FindInstance(civoProvider.Config.MachineID)
-}
-
-func Create(civoProvider *CivoProvider) error {
-	config, err := civoProvider.Client.NewInstanceConfig()
+	instances, err := (&Driver{Provider: civoProvider}).instances()
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	config.PublicIPRequired = "true"
-	config.Count = 1
-	config.Hostname = civoProvider.Config.MachineID
-	config.Size = civoProvider.Config.MachineType
-	config.Region = civoProvider.Config.Region
-	config.PublicIPRequired = "true"
-
-	_, err = civoProvider.Client.CreateInstance(config)
-	if err != nil {
-		return err
+	if len(instances) == 0 {
+		return nil, fmt.Errorf(
+			"instance %s: %w",
+			civoProvider.Config.MachineID,
+			machine.ErrNotFound,
+		)
 	}
-
-	return nil
-}
-
-func Delete(civoProvider *CivoProvider) error {
-	instance, err := GetDevsyInstance(civoProvider)
-	if err != nil {
-		return err
-	}
-
-	_, err = civoProvider.Client.DeleteInstance(instance.ID)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func Start(civoProvider *CivoProvider) error {
-	instance, err := GetDevsyInstance(civoProvider)
-	if err != nil {
-		return err
-	}
-
-	_, err = civoProvider.Client.StartInstance(instance.ID)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func Stop(civoProvider *CivoProvider) error {
-	instance, err := GetDevsyInstance(civoProvider)
-	if err != nil {
-		return err
-	}
-
-	_, err = civoProvider.Client.StopInstance(instance.ID)
-	if err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func Status(civoProvider *CivoProvider) (client.Status, error) {
-	instance, err := GetDevsyInstance(civoProvider)
-	if err != nil {
-		return client.StatusNotFound, nil
-	}
-
-	switch instance.Status {
-	case "ACTIVE":
-		return client.StatusRunning, nil
-	case "SHUTOFF":
-		return client.StatusStopped, nil
-	default:
-		return client.StatusBusy, nil
-	}
+	newest := slices.MaxFunc(instances, func(a, b civogo.Instance) int {
+		return a.CreatedAt.Compare(b.CreatedAt)
+	})
+	return &newest, nil
 }

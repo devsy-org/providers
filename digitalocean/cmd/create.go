@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/devsy-org/devsy/pkg/ssh"
-	"github.com/devsy-org/providers/digitalocean/pkg/digitalocean"
 	"github.com/devsy-org/providers/digitalocean/pkg/options"
 	"github.com/digitalocean/godo"
 	"github.com/spf13/cobra"
@@ -24,13 +23,13 @@ func NewCreateCmd() *cobra.Command {
 	createCmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create an instance",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			options, err := options.FromEnv(false)
 			if err != nil {
 				return err
 			}
 
-			return cmd.Run(context.Background(), options)
+			return cmd.Run(cobraCmd.Context(), options)
 		},
 	}
 
@@ -39,17 +38,10 @@ func NewCreateCmd() *cobra.Command {
 
 // Run runs the command logic
 func (cmd *CreateCmd) Run(ctx context.Context, options *options.Options) error {
-	req, err := buildInstance(options)
-	if err != nil {
-		return err
-	}
-
-	diskSize, err := strconv.Atoi(options.DiskSize)
-	if err != nil {
+	if _, err := strconv.Atoi(options.DiskSize); err != nil {
 		return fmt.Errorf("parse disk size: %w", err)
 	}
-
-	return digitalocean.NewDigitalOcean(options.Token).Create(ctx, req, diskSize)
+	return newEngine(options).Create(ctx)
 }
 
 //go:embed userdata.sh
