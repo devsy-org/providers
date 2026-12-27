@@ -1,0 +1,17 @@
+module github.com/devsy-org/providers/[[.Name]]
+
+go [[.Go]]
+
+require (
+	github.com/devsy-org/providers/lib/cli v0.0.0
+[[- if .Machine]]
+	github.com/devsy-org/providers/lib/machine v0.0.0
+[[- end]]
+	github.com/devsy-org/providers/lib/spec v0.0.0
+)
+
+replace github.com/devsy-org/providers/lib/cli => ../lib/cli
+
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine
+
+replace github.com/devsy-org/providers/lib/spec => ../lib/spec

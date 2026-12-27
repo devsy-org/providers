@@ -1,0 +1,53 @@
+package provider
+
+import (
+	"context"
+	"errors"
+
+	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/lib/machine"
+)
+
+var errTodo = errors.New("not implemented yet")
+
+type Driver struct {
+	Name string
+}
+
+func NewEngine(machineID, folder string) (*machine.Engine, error) {
+	return &machine.Engine{
+		Driver:    &Driver{Name: machineID},
+		MachineID: machineID,
+		Folder:    folder,
+		Logf:      log.Debugf,
+		Warnf:     log.Warnf,
+	}, nil
+}
+
+func Check(context.Context) error {
+	return errTodo
+}
+
+func Command(context.Context) error {
+	return errTodo
+}
+
+func (d *Driver) Find(context.Context) ([]machine.Instance, error) {
+	return nil, errTodo
+}
+
+func (d *Driver) Create(context.Context, *machine.Tx) error {
+	return errTodo
+}
+
+func (d *Driver) Start(context.Context, machine.Instance) error {
+	return errTodo
+}
+
+func (d *Driver) Stop(context.Context, machine.Instance) error {
+	return errTodo
+}
+
+func (d *Driver) Delete(context.Context, machine.Instance) error {
+	return errTodo
+}

@@ -1,0 +1,36 @@
+package main
+
+import "github.com/devsy-org/providers/lib/spec"
+
+const providerName = "[[.Name]]"
+
+func main() {
+	spec.Main(providerName, define)
+}
+
+func define(r *spec.Release) spec.Provider {
+	return spec.Provider{
+		Description: "Devsy on [[.Name]]",
+		Options: spec.Options{
+			"INACTIVITY_TIMEOUT": {
+				Description: "Stop the machine after it has been idle this long.",
+				Default:     "10m",
+			},
+		},
+		Agent: spec.Agent{
+			InactivityTimeout: "${INACTIVITY_TIMEOUT}",
+			Binaries:          spec.Binaries{"[[.Env]]": r.Binaries(spec.Linux())},
+			Exec:              map[string]string{"shutdown": "${[[.Env]]} stop"},
+		},
+		Binaries: spec.Binaries{"[[.Env]]": r.Binaries(spec.Desktop())},
+		Exec: map[string]string{
+			"init":    "${[[.Env]]} init",
+			"command": "${[[.Env]]} command",
+			"create":  "${[[.Env]]} create",
+			"delete":  "${[[.Env]]} delete",
+			"start":   "${[[.Env]]} start",
+			"stop":    "${[[.Env]]} stop",
+			"status":  "${[[.Env]]} status",
+		},
+	}
+}
