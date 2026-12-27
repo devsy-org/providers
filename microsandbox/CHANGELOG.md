@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/devsy-org/providers/compare/microsandbox-v1.4.0...microsandbox-v1.4.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **microsandbox:** start images that have no passwd entry for root ([#79](https://github.com/devsy-org/providers/issues/79)) ([98fc0af](https://github.com/devsy-org/providers/commit/98fc0af60c9eb4cbd95ef92d707e643035dce635))
+
 ## [1.4.0](https://github.com/devsy-org/providers/compare/microsandbox-v1.3.2...microsandbox-v1.4.0) (2026-12-23)
 
 
