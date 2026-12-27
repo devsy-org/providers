@@ -1,0 +1,21 @@
+package main
+
+import "github.com/devsy-org/providers/lib/spec"
+
+const providerName = "[[.Name]]"
+
+func main() {
+	spec.Main(providerName, define)
+}
+
+func define(r *spec.Release) spec.Provider {
+	return spec.Provider{
+		Description: "Devsy on [[.Name]]",
+		Agent:       spec.Agent{Local: true},
+		Binaries:    spec.Binaries{"[[.Env]]": r.Binaries(spec.Desktop())},
+		Exec: map[string]string{
+			"init":    "${[[.Env]]} init",
+			"command": "${[[.Env]]} command",
+		},
+	}
+}

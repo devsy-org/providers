@@ -13,7 +13,7 @@ import (
 )
 
 func TestAffected(t *testing.T) {
-	providers := []string{"aws", "ssh"}
+	providers := []string{"aws", sshProvider}
 	for name, test := range map[string]struct{ files, want []string }{
 		"one provider": {[]string{"ssh/main.go"}, []string{"ssh"}},
 		"shared code":  {[]string{"lib/spec/spec.go"}, providers},

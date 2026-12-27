@@ -23,9 +23,11 @@ Source for the external [Devsy](https://github.com/devsy-org/devsy) providers. E
 
 Install a provider the same way as before, for example `devsy provider add aws`.
 
+To add a provider, see [CONTRIBUTING.md](./CONTRIBUTING.md#adding-a-provider).
+
 ## Provider index
 
-[providers.json](./providers.json) lists each provider and the repository whose releases hold its `provider.yaml`. Devsy reads it to find providers. Add an entry when you add a provider.
+[providers.json](./providers.json) lists each provider and the repository whose releases hold its `provider.yaml`. Devsy reads it to find providers. The template command in CONTRIBUTING.md adds the entry.
 
 ## Releases
 

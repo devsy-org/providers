@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,8 @@ import (
 	"slices"
 	"strings"
 )
+
+var unlikeTheRest = []string{"docker-sandbox", "harvester", "microsandbox"}
 
 var shared = regexp.MustCompile(`^(\.github/(workflows|actions)/|lib/|\.golangci\.yaml)`)
 
@@ -84,6 +87,47 @@ func (r repository) checkIndex() error {
 	}
 	if !slices.Equal(names, listed) {
 		return fmt.Errorf("providers.json lists %v, the repository holds %v", listed, names)
+	}
+	return errors.Join(r.checkReleased(names), r.checkTested(names))
+}
+
+func (r repository) checkReleased(names []string) error {
+	raw, err := os.ReadFile(filepath.Join(r.root, "release-please-config.json"))
+	if err != nil {
+		return err
+	}
+	var config struct {
+		Packages map[string]struct {
+			Component string `json:"component"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(raw, &config); err != nil {
+		return fmt.Errorf("parse release-please-config.json: %w", err)
+	}
+	released := slices.Sorted(maps.Keys(config.Packages))
+	if !slices.Equal(names, released) {
+		return fmt.Errorf(
+			"release-please-config.json releases %v, the repository holds %v", released, names,
+		)
+	}
+	for name, p := range config.Packages {
+		if p.Component != name {
+			return fmt.Errorf("release-please-config.json: %s has component %q", name, p.Component)
+		}
+	}
+	return nil
+}
+
+func (r repository) checkTested(names []string) error {
+	var missing []string
+	for _, name := range names {
+		golden := filepath.Join(r.root, name, "hack", "provider", "testdata", "provider.yaml")
+		if _, err := os.Stat(golden); err != nil && !slices.Contains(unlikeTheRest, name) {
+			missing = append(missing, name)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("no hack/provider/testdata/provider.yaml golden file in %v", missing)
 	}
 	return nil
 }

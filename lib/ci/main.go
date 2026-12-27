@@ -11,7 +11,8 @@ import (
 )
 
 const usage = `usage: ci <command>
-  check-index                 verify providers.json lists every provider
+  new <name> [--machine]      start a provider from the template
+  check-index                 verify every provider is listed and tested
   changed [base]              print the providers affected since base, as JSON
   releases                    split release-please outputs from $OUTPUTS
   wait-release-pr             wait for a release pull request that passed CI
@@ -42,6 +43,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		"check-index": func([]string) error {
 			return repo.checkIndex()
 		},
+		"new": func(args []string) error {
+			return repo.create(ctx, args, out)
+		},
 		"changed": func(args []string) error {
 			return repo.printChanged(ctx, append(args, "")[0], out)
 		},
@@ -60,6 +64,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 			0,
 		},
 		"changed":         {0, 1},
+		"new":             {1, 2},
 		"releases":        {0},
 		"wait-release-pr": {0},
 		"publish":         {2},

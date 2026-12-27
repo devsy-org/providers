@@ -1,0 +1,36 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+
+	"github.com/devsy-org/providers/lib/cli"
+	"github.com/spf13/cobra"
+)
+
+func commands() []*cobra.Command {
+	return []*cobra.Command{
+		cli.Command("init", "Check that the provider can be used", check),
+		cli.Command("command", "Run a command where the workspace runs", run),
+	}
+}
+
+func check(context.Context) error {
+	if _, err := exec.LookPath("sh"); err != nil {
+		return errors.New("sh is not on PATH")
+	}
+	return nil
+}
+
+func run(ctx context.Context) error {
+	script := os.Getenv("COMMAND")
+	if script == "" {
+		return errors.New("COMMAND is missing from the environment")
+	}
+	//nolint:gosec // the command comes from Devsy
+	shell := exec.CommandContext(ctx, "sh", "-c", script)
+	shell.Stdin, shell.Stdout, shell.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return shell.Run()
+}

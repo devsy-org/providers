@@ -102,7 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [ci, machine, spec]
+        module: [ci, cli, machine, spec]
     runs-on: ubuntu-latest
     defaults:
       run:
