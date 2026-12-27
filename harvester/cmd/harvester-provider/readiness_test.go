@@ -10,8 +10,10 @@ import (
 	"testing"
 )
 
+const windowsOS = "windows"
+
 func TestRockyReadinessReadsCloudInitStatusAsRoot(t *testing.T) {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == windowsOS {
 		t.Skip("the probe needs a POSIX shell")
 	}
 	bin := t.TempDir()
