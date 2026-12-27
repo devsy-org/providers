@@ -5,10 +5,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
 func TestRockyReadinessReadsCloudInitStatusAsRoot(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the probe needs a POSIX shell")
+	}
 	bin := t.TempDir()
 	for name, script := range map[string]string{
 		"sudo":       "#!/bin/sh\n[ \"$1\" = -n ] || exit 1\nshift\nAS_ROOT=1 exec \"$@\"\n",
@@ -21,6 +26,7 @@ func TestRockyReadinessReadsCloudInitStatusAsRoot(t *testing.T) {
 	}
 	for _, profile := range []string{profileRockyPodman, profileRockyCompose} {
 		probe := readinessProbe(config{CloudInitProfile: profile, ContainerRuntime: runtimePodman})
+		probe = strings.ReplaceAll(probe, podmanPath, filepath.Join(bin, "no-podman"))
 		for status, want := range map[string]int{
 			"0": exitPodmanMissing,
 			"1": exitBootstrapFailed,
