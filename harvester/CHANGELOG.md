@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/devsy-org/providers/compare/harvester-v1.4.0...harvester-v1.4.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **harvester:** read cloud-init status as root on Rocky VMs ([#74](https://github.com/devsy-org/providers/issues/74)) ([7c23178](https://github.com/devsy-org/providers/commit/7c231780b9e5fcb489627a7afa17776cd9af7188)), closes [#73](https://github.com/devsy-org/providers/issues/73)
+
 ## [1.4.0](https://github.com/devsy-org/providers/compare/harvester-v1.3.0...harvester-v1.4.0) (2026-12-25)
 
 
