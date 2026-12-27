@@ -16,14 +16,14 @@ func NewDeleteCmd() *cobra.Command {
 	deleteCmd := &cobra.Command{
 		Use:   "delete",
 		Short: "Delete an instance",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			civoProvider, err := civo.NewProvider(true)
 			if err != nil {
 				return err
 			}
 
 			return cmd.Run(
-				context.Background(),
+				cobraCmd.Context(),
 				civoProvider,
 			)
 		},
@@ -37,5 +37,5 @@ func (cmd *DeleteCmd) Run(
 	ctx context.Context,
 	providerCivo *civo.CivoProvider,
 ) error {
-	return civo.Delete(providerCivo)
+	return civo.NewEngine(providerCivo).Delete(ctx)
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/devsy-org/providers/digitalocean/pkg/digitalocean"
 	"github.com/devsy-org/providers/digitalocean/pkg/options"
 	"github.com/spf13/cobra"
 )
@@ -19,13 +18,13 @@ func NewStatusCmd() *cobra.Command {
 	statusCmd := &cobra.Command{
 		Use:   "status",
 		Short: "Retrieve the status of an instance",
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			options, err := options.FromEnv(false)
 			if err != nil {
 				return err
 			}
 
-			return cmd.Run(context.Background(), options)
+			return cmd.Run(cobraCmd.Context(), options)
 		},
 	}
 
@@ -34,7 +33,7 @@ func NewStatusCmd() *cobra.Command {
 
 // Run runs the command logic
 func (cmd *StatusCmd) Run(ctx context.Context, options *options.Options) error {
-	status, err := digitalocean.NewDigitalOcean(options.Token).Status(ctx, options.MachineID)
+	status, err := newEngine(options).Status(ctx)
 	if err != nil {
 		return err
 	}
