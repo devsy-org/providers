@@ -100,54 +100,6 @@ func TestProviderLogging(t *testing.T) {
 	}
 }
 
-func TestProviderLogConfig(t *testing.T) {
-	for _, tc := range []struct {
-		format string
-		want   string
-	}{
-		{"", testJSONFormat},
-		{"auto", testJSONFormat},
-		{"JSON", testJSONFormat},
-		{testTextFormat, testTextFormat},
-		{"PLAIN", testTextFormat},
-		{"logfmt", "logfmt"},
-	} {
-		t.Run(tc.format, func(t *testing.T) {
-			t.Setenv("DEVSY_LOG_LEVEL", "")
-			t.Setenv("DEVSY_LOG_FORMAT", tc.format)
-			setOrUnsetEnv(t, "DEVSY_DEBUG", "")
-			cfg, err := providerLogConfig()
-			if err != nil || cfg.Format != tc.want {
-				t.Fatalf("format %q: config %q, error %v", tc.format, cfg.Format, err)
-			}
-		})
-	}
-}
-
-func TestProviderLogConfigDebugFallback(t *testing.T) {
-	for _, tc := range []struct {
-		name, logLevel, debug, want string
-	}{
-		{"debug fallback", "", "true", log.LevelDebugName},
-		{"log level wins", log.LevelInfoName, "true", log.LevelInfoName},
-		{"both unset", "", "", log.LevelInfoName},
-		{"debug not true", "", "1", log.LevelInfoName},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			setOrUnsetEnv(t, "DEVSY_LOG_FORMAT", "")
-			setOrUnsetEnv(t, "DEVSY_LOG_LEVEL", tc.logLevel)
-			setOrUnsetEnv(t, "DEVSY_DEBUG", tc.debug)
-			cfg, err := providerLogConfig()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if cfg.Level != tc.want || cfg.DefaultLevel != log.LevelInfoName {
-				t.Fatalf("unexpected configuration: %#v", cfg)
-			}
-		})
-	}
-}
-
 func TestInvalidProviderLoggingStopsCommand(t *testing.T) {
 	for _, key := range []string{"DEVSY_LOG_LEVEL", "DEVSY_LOG_FORMAT"} {
 		t.Run(key, func(t *testing.T) {

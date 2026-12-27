@@ -1,15 +1,11 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
-	"os"
-	"os/exec"
 
-	"github.com/devsy-org/devsy/pkg/log"
 	"github.com/devsy-org/providers/ecs/pkg/version"
+	"github.com/devsy-org/providers/lib/cli"
 	"github.com/spf13/cobra"
-	"golang.org/x/crypto/ssh"
 )
 
 // BuildInfo carries version metadata injected at build time.
@@ -19,54 +15,15 @@ type BuildInfo struct {
 	Date    string
 }
 
-// NewRootCmd returns a new root command.
 func NewRootCmd() *cobra.Command {
-	ecsCmd := &cobra.Command{
-		Use:           "devsy-provider-ecs",
-		Short:         "ECS Provider commands",
-		SilenceErrors: true,
-		SilenceUsage:  true,
-
-		PersistentPreRunE: func(cobraCmd *cobra.Command, args []string) error {
-			cfg := log.Config{Verbosity: 1}
-			if os.Getenv("DEVSY_DEBUG") == "true" {
-				cfg.Debug = true
-			}
-			log.Init(cfg)
-
-			return nil
-		},
-	}
-
-	return ecsCmd
+	return cli.Root("ecs")
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute(info BuildInfo) {
 	if info.Version != "" {
 		version.Version = info.Version
 	}
-
-	// build the root command
-	rootCmd := BuildRoot(info)
-
-	// execute command
-	err := rootCmd.Execute()
-	if err != nil {
-		if sshExitErr, ok := errors.AsType[*ssh.ExitError](err); ok {
-			os.Exit(sshExitErr.ExitStatus())
-		}
-
-		if execExitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-			if len(execExitErr.Stderr) > 0 {
-				log.Error(string(execExitErr.Stderr))
-			}
-
-			os.Exit(execExitErr.ExitCode())
-		}
-		log.Fatal(err)
-	}
+	cli.ExecuteWithoutSignals(BuildRoot(info))
 }
 
 // BuildRoot creates a new root command with all subcommands attached.

@@ -17,6 +17,11 @@ const testErrorLevel = "error"
 // Released Core has no trace helper; zap renders its trace level as "Level(-2)".
 var traceLevel, _ = log.LevelFromString(log.LevelTraceName)
 
+const (
+	logLevelEnv = "DEVSY_LOG_LEVEL"
+	debugEnv    = "DEVSY_DEBUG"
+)
+
 func TestProviderLoggingLevels(t *testing.T) {
 	for _, tc := range []struct {
 		level string
@@ -177,7 +182,7 @@ func captureProviderDiagnostics(t *testing.T, emit func()) []byte {
 	os.Stderr = writer
 	defer func() { os.Stderr = previous }()
 
-	if err := initProviderLogging(); err != nil {
+	if err := NewRootCmd().PersistentPreRunE(nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	emit()
