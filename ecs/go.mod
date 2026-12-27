@@ -9,7 +9,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/iam v1.64.5
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.81.0
 	github.com/aws/session-manager-plugin v0.0.0-20261009233402-6430675a4403
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/google/uuid v1.6.0
 	github.com/pkg/errors v0.9.1

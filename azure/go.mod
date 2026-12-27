@@ -8,7 +8,7 @@ require (
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/authorization/armauthorization/v2 v2.2.0
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v8 v8.4.0
 	github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/network/armnetwork/v10 v10.0.0
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261224063040-3a33b7c78ab6
 	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/devsy-org/providers/lib/spec v0.0.0

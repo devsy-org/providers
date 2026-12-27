@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/civo/civogo v0.7.5
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/pkg/errors v0.9.1

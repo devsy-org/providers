@@ -3,7 +3,7 @@ module github.com/devsy-org/providers/kubernetes
 go 1.27.5
 
 require (
-	github.com/devsy-org/devsy v1.35.0
+	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261224063040-3a33b7c78ab6
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/distribution/reference v0.6.0
