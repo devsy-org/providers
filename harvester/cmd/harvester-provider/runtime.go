@@ -65,7 +65,7 @@ func readinessProbe(c config) string {
 	tools := " && systemctl is-active --quiet qemu-guest-agent && docker compose version >/dev/null 2>&1 && docker buildx version >/dev/null 2>&1"
 	if c.ContainerRuntime == runtimePodman {
 		probe = "test -x " + podmanPath + " || exit 43; " + podmanPath + " info >/dev/null 2>&1 || exit 44"
-		bootstrap = "cloud-init status --wait >/dev/null 2>&1; [ $? -ne 1 ] || exit 42; "
+		bootstrap = "sudo -n cloud-init status --wait >/dev/null 2>&1; [ $? -ne 1 ] || exit 42; "
 		tools = "; systemctl is-active --quiet qemu-guest-agent"
 	}
 	if c.CloudInitProfile == profileRockyCompose {
