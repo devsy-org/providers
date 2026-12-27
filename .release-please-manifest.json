@@ -1,7 +1,7 @@
 {
   "aws": "1.5.2",
   "azure": "1.1.2",
-  "civo": "1.2.0",
+  "civo": "1.2.1",
   "digitalocean": "1.2.1",
   "docker-sandbox": "1.1.0",
   "dockerless": "2.1.2",

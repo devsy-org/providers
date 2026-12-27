@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.2.1](https://github.com/devsy-org/providers/compare/civo-v1.2.0...civo-v1.2.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* clean up after failed Civo and DigitalOcean machine operations (not tried on a real cloud account) ([#54](https://github.com/devsy-org/providers/issues/54)) ([e17f566](https://github.com/devsy-org/providers/commit/e17f5661140b0d79b11e69c8843dbf52e0f61803))
+* tested against local fakes only, not on a real Civo or DigitalOcean account ([e17f566](https://github.com/devsy-org/providers/commit/e17f5661140b0d79b11e69c8843dbf52e0f61803))
+* to go back to the previous version run `devsy provider set-source <name> devsy-org/devsy-provider-<civo or digitalocean>[@v1](https://github.com/v1).2.0` ([e17f566](https://github.com/devsy-org/providers/commit/e17f5661140b0d79b11e69c8843dbf52e0f61803))
+
 ## [1.2.0](https://github.com/devsy-org/providers/compare/civo-v1.1.22...civo-v1.2.0) (2026-12-24)
 
 
