@@ -33,9 +33,9 @@ func NewProvider(withFolder bool) (*CivoProvider, error) {
 		return nil, errors.Errorf("CIVO_API_KEY is not set")
 	}
 
-	civoRegion := os.Getenv("CIVO_REGION")
+	civoRegion := os.Getenv("REGION")
 	if civoRegion == "" {
-		return nil, errors.Errorf("CIVO_REGION is not set")
+		return nil, errors.Errorf("REGION is not set")
 	}
 
 	config, err := options.FromEnv(false, withFolder)
@@ -71,7 +71,7 @@ func loadTokenEnv() error {
 		return err
 	}
 
-	return os.Setenv("CIVO_REGION", tokenJSON.Region)
+	return os.Setenv("REGION", tokenJSON.Region)
 }
 
 func AccessToken() (string, error) {
@@ -86,9 +86,9 @@ func AccessToken() (string, error) {
 		return "", errors.Errorf("CIVO_API_KEY is not set")
 	}
 
-	civoRegion := os.Getenv("CIVO_REGION")
+	civoRegion := os.Getenv("REGION")
 	if civoRegion == "" {
-		return "", errors.Errorf("CIVO_REGION is not set")
+		return "", errors.Errorf("REGION is not set")
 	}
 
 	tokenJSON.APIKey = civoApiKey

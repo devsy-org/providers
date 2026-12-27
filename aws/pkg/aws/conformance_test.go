@@ -199,9 +199,9 @@ func newSimulator(t *testing.T) *simulator {
 		"AWS_ACCESS_KEY_ID":         "test",
 		"AWS_SECRET_ACCESS_KEY":     "test",
 		"AWS_EC2_METADATA_DISABLED": "true",
-		"AWS_INSTANCE_TYPE":         "t3.micro",
-		"AWS_DISK_SIZE":             "40",
-		"AWS_DATA_VOLUME_SIZE":      "10",
+		"INSTANCE_TYPE":             "t3.micro",
+		"DISK_SIZE":                 "40",
+		"DATA_VOLUME_SIZE":          "10",
 		"MACHINE_ID":                "bootstrap",
 		"MACHINE_FOLDER":            t.TempDir(),
 	} {
@@ -230,8 +230,8 @@ func newSimulator(t *testing.T) *simulator {
 	sim.subnet = aws.ToString(subnets.Subnets[0].SubnetId)
 	sim.vpc = aws.ToString(subnets.Subnets[0].VpcId)
 	sim.dns = route53.NewFromConfig(cfg)
-	t.Setenv("AWS_AMI", sim.ami)
-	t.Setenv("AWS_SUBNET_ID", sim.subnet)
+	t.Setenv("AMI", sim.ami)
+	t.Setenv("SUBNET_ID", sim.subnet)
 	return sim
 }
 
@@ -294,8 +294,8 @@ func (s *simulator) useRoute53(t *testing.T) {
 			&route53.DeleteHostedZoneInput{Id: aws.String(s.zoneID)},
 		)
 	})
-	t.Setenv("AWS_USE_ROUTE53", "true")
-	t.Setenv("AWS_ROUTE53_ZONE_NAME", zoneName)
+	t.Setenv("USE_ROUTE53", "true")
+	t.Setenv("ROUTE53_ZONE_NAME", zoneName)
 }
 
 func (s *simulator) dnsRecords(t *testing.T) []string {

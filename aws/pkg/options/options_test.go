@@ -10,8 +10,8 @@ import (
 // setRequiredEnv sets the minimum env vars FromEnv needs to reach deployment-mode parsing.
 func setRequiredEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv(AWS_INSTANCE_TYPE, "c5.xlarge")
-	t.Setenv(AWS_DISK_SIZE, "40")
+	t.Setenv(envInstanceType, "c5.xlarge")
+	t.Setenv(envDiskSize, "40")
 }
 
 func TestFromEnv_DeploymentModeDefault(t *testing.T) {
@@ -26,7 +26,7 @@ func TestFromEnv_DeploymentModeDefault(t *testing.T) {
 
 func TestFromEnv_SubnetIDsSkipsBlanks(t *testing.T) {
 	setRequiredEnv(t)
-	t.Setenv(AWS_SUBNET_ID, "subnet-1, subnet-2,")
+	t.Setenv(envSubnetID, "subnet-1, subnet-2,")
 
 	opts, err := FromEnv(true, false)
 	require.NoError(t, err)
@@ -39,7 +39,7 @@ func TestFromEnv_SSHIngressCIDR(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, opts.SSHIngressCIDR, "unset by default; caller applies 0.0.0.0/0")
 
-	t.Setenv(AWS_SSH_INGRESS_CIDR, "10.0.0.0/8")
+	t.Setenv(envSSHIngressCIDR, "10.0.0.0/8")
 	opts, err = FromEnv(true, false)
 	require.NoError(t, err)
 	assert.Equal(t, "10.0.0.0/8", opts.SSHIngressCIDR)
@@ -47,9 +47,9 @@ func TestFromEnv_SSHIngressCIDR(t *testing.T) {
 
 func TestFromEnv_DeploymentModeKubernetes(t *testing.T) {
 	setRequiredEnv(t)
-	t.Setenv(AWS_DEPLOYMENT_MODE, DeploymentModeKubernetes)
-	t.Setenv(AWS_KUBERNETES_NAMESPACE, "team-a")
-	t.Setenv(AWS_K3S_VERSION, "v1.30.2+k3s1")
+	t.Setenv(envDeploymentMode, DeploymentModeKubernetes)
+	t.Setenv(envKubernetesNamespace, "team-a")
+	t.Setenv(envK3sVersion, "v1.30.2+k3s1")
 
 	opts, err := FromEnv(true, false)
 	require.NoError(t, err)
@@ -61,9 +61,9 @@ func TestFromEnv_DeploymentModeKubernetes(t *testing.T) {
 
 func TestFromEnv_DeploymentModeInvalid(t *testing.T) {
 	setRequiredEnv(t)
-	t.Setenv(AWS_DEPLOYMENT_MODE, "podman")
+	t.Setenv(envDeploymentMode, "podman")
 
 	_, err := FromEnv(true, false)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), AWS_DEPLOYMENT_MODE)
+	assert.Contains(t, err.Error(), envDeploymentMode)
 }

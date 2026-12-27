@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	instanceSizeOptionName = "AZURE_INSTANCE_SIZE"
+	instanceSizeOptionName = "INSTANCE_SIZE"
 
 	providerName = "azure"
 )
@@ -61,13 +61,13 @@ func buildOptionGroups() []spec.OptionGroup {
 			DefaultVisible: true,
 			Options: []string{
 				"AZURE_SUBSCRIPTION_ID",
-				"AZURE_RESOURCE_GROUP",
-				"AZURE_REGION",
-				"AZURE_DISK_SIZE",
-				"AZURE_DISK_TYPE",
-				"AZURE_IMAGE",
+				"RESOURCE_GROUP",
+				"REGION",
+				"DISK_SIZE",
+				"DISK_TYPE",
+				"IMAGE",
 				instanceSizeOptionName,
-				"AZURE_TAGS",
+				"TAGS",
 			},
 		},
 		{
@@ -83,7 +83,7 @@ func buildOptionGroups() []spec.OptionGroup {
 		{
 			Name:           "Advanced options",
 			DefaultVisible: false,
-			Options:        []string{"AZURE_CUSTOM_DATA"},
+			Options:        []string{"CUSTOM_DATA"},
 		},
 	}
 }
@@ -102,26 +102,26 @@ func buildAzureOptions() spec.Options {
 			Required:    true,
 			Command:     `az account show --query id --output tsv || true`,
 		},
-		"AZURE_RESOURCE_GROUP": {
+		"RESOURCE_GROUP": {
 			Description: "The azure resource group name",
 			Required:    true,
-			Command:     `printf "%s" "${AZURE_RESOURCE_GROUP:-$(az group list | jq '.[0].name' | tr -d '\"')}" || true`,
+			Command:     `printf "%s" "${RESOURCE_GROUP:-$(az group list | jq '.[0].name' | tr -d '\"')}" || true`,
 		},
-		"AZURE_REGION": {
+		"REGION": {
 			Description: "The azure region to use",
 			Required:    true,
-			Command:     `printf "%s" "${AZURE_REGION:-}" || true`,
+			Command:     `printf "%s" "${REGION:-}" || true`,
 			Suggestions: azureRegions(),
 		},
-		"AZURE_DISK_SIZE": {
+		"DISK_SIZE": {
 			Description: "The disk size to use.",
 			Default:     "40",
 		},
-		"AZURE_IMAGE": {
+		"IMAGE": {
 			Description: "The disk image to use.",
 			Default:     "Canonical:0001-com-ubuntu-server-jammy:22_04-lts-gen2:latest",
 		},
-		"AZURE_DISK_TYPE": {
+		"DISK_TYPE": {
 			Description: "The disk type to use.",
 			Default:     "StandardSSD_LRS",
 			Suggestions: []string{
@@ -134,10 +134,10 @@ func buildAzureOptions() spec.Options {
 			Default:     "Standard_D4s_v3",
 			Suggestions: azureInstanceSizes(),
 		},
-		"AZURE_CUSTOM_DATA": {
+		"CUSTOM_DATA": {
 			Description: "The custom data to inject into the VM. E.g. cloud-init.txt or base64 string",
 		},
-		"AZURE_TAGS": {
+		"TAGS": {
 			Description: "Extra tags to apply to all created resources. " +
 				"Comma separated list, e.g. myTag=myvalue,myTag2=myValue2",
 		},

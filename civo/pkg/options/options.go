@@ -7,9 +7,9 @@ import (
 )
 
 var (
-	CIVO_REGION        = "CIVO_REGION"
-	CIVO_INSTANCE_TYPE = "CIVO_INSTANCE_TYPE"
-	CIVO_DISK_IMAGE    = "CIVO_DISK_IMAGE"
+	envRegion       = "REGION"
+	envInstanceType = "INSTANCE_TYPE"
+	envDiskImage    = "DISK_IMAGE"
 )
 
 type Options struct {
@@ -23,9 +23,9 @@ type Options struct {
 
 func ConfigFromEnv() (Options, error) {
 	return Options{
-		MachineType: os.Getenv(CIVO_INSTANCE_TYPE),
-		DiskImage:   os.Getenv(CIVO_DISK_IMAGE),
-		Region:      os.Getenv(CIVO_REGION),
+		MachineType: os.Getenv(envInstanceType),
+		DiskImage:   os.Getenv(envDiskImage),
+		Region:      os.Getenv(envRegion),
 	}, nil
 }
 
@@ -34,17 +34,17 @@ func FromEnv(init, withFolder bool) (*Options, error) {
 
 	var err error
 
-	retOptions.MachineType, err = fromEnvOrError("CIVO_INSTANCE_TYPE")
+	retOptions.MachineType, err = fromEnvOrError("INSTANCE_TYPE")
 	if err != nil {
 		return nil, err
 	}
 
-	retOptions.DiskImage, err = fromEnvOrError("CIVO_DISK_IMAGE")
+	retOptions.DiskImage, err = fromEnvOrError("DISK_IMAGE")
 	if err != nil {
 		return nil, err
 	}
 
-	retOptions.Region, err = fromEnvOrError("CIVO_REGION")
+	retOptions.Region, err = fromEnvOrError("REGION")
 	if err != nil {
 		return nil, err
 	}

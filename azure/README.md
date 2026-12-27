@@ -14,8 +14,8 @@ Follow the on-screen instructions to complete the setup.
 Needed variables will be:
 
 - AZURE_SUBSCRIPTION_ID
-- AZURE_RESOURCE_GROUP
-- AZURE_REGION
+- RESOURCE_GROUP
+- REGION
 
 Authentication is obtained using Azure's Default Credential authenticator, which uses
 the CLI tool, the environment, or certificates. See
@@ -54,19 +54,19 @@ This provider has the following options:
 | NAME                  | REQUIRED | DESCRIPTION                              | DEFAULT                                                      |
 | --------------------- | -------- | ---------------------------------------- | ------------------------------------------------------------ |
 | AZURE_SUBSCRIPTION_ID | true     | The azure subscription id                |                                                              |
-| AZURE_RESOURCE_GROUP  | true     | The azure resource group name            |                                                              |
-| AZURE_REGION          | true     | The azure region to use                  |                                                              |
-| AZURE_INSTANCE_SIZE   | false    | The machine type to use.                 | Standard_D4s_v3                                              |
-| AZURE_IMAGE           | false    | The disk image to use.                   | Canonical:0001-com-ubuntu-server-jammy:22_04-lts-gen2:latest |
-| AZURE_DISK_SIZE       | false    | The disk size in GB.                     | 40                                                           |
-| AZURE_DISK_TYPE       | false    | The disk type to use.                    | StandardSSD_LRS                                              |
-| AZURE_CUSTOM_DATA     | false    | Cloud-init file or base64-encoded string |                                                              |
-| AZURE_TAGS            | false    | Comma-separated `key=value` tags         |                                                              |
+| RESOURCE_GROUP  | true     | The azure resource group name            |                                                              |
+| REGION          | true     | The azure region to use                  |                                                              |
+| INSTANCE_SIZE   | false    | The machine type to use.                 | Standard_D4s_v3                                              |
+| IMAGE           | false    | The disk image to use.                   | Canonical:0001-com-ubuntu-server-jammy:22_04-lts-gen2:latest |
+| DISK_SIZE       | false    | The disk size in GB.                     | 40                                                           |
+| DISK_TYPE       | false    | The disk type to use.                    | StandardSSD_LRS                                              |
+| CUSTOM_DATA     | false    | Cloud-init file or base64-encoded string |                                                              |
+| TAGS            | false    | Comma-separated `key=value` tags         |                                                              |
 
 Options can be set in `env` or via the CLI:
 
 ```sh
-devsy provider set-options -o AZURE_IMAGE=Vendor:Offer:SKU:Version
+devsy provider set-options -o IMAGE=Vendor:Offer:SKU:Version
 ```
 
 ## Logging
