@@ -8,15 +8,15 @@ import (
 )
 
 var (
-	AZURE_REGION          = "AZURE_REGION"
-	AZURE_INSTANCE_SIZE   = "AZURE_INSTANCE_SIZE"
-	AZURE_IMAGE           = "AZURE_IMAGE"
-	AZURE_RESOURCE_GROUP  = "AZURE_RESOURCE_GROUP"
-	AZURE_DISK_TYPE       = "AZURE_DISK_TYPE"
-	AZURE_DISK_SIZE       = "AZURE_DISK_SIZE"
-	AZURE_CUSTOM_DATA     = "AZURE_CUSTOM_DATA"
-	AZURE_SUBSCRIPTION_ID = "AZURE_SUBSCRIPTION_ID"
-	AZURE_TAGS            = "AZURE_TAGS"
+	envRegion              = "REGION"
+	envInstanceSize        = "INSTANCE_SIZE"
+	envImage               = "IMAGE"
+	envResourceGroup       = "RESOURCE_GROUP"
+	envDiskType            = "DISK_TYPE"
+	envDiskSize            = "DISK_SIZE"
+	envCustomData          = "CUSTOM_DATA"
+	envAzureSubscriptionID = "AZURE_SUBSCRIPTION_ID"
+	envTags                = "TAGS"
 )
 
 type Options struct {
@@ -62,10 +62,10 @@ func loadRequired(o *Options) error {
 		key string
 		dst *string
 	}{
-		{AZURE_RESOURCE_GROUP, &o.ResourceGroup},
-		{AZURE_INSTANCE_SIZE, &o.MachineType},
-		{AZURE_REGION, &o.Zone},
-		{AZURE_SUBSCRIPTION_ID, &o.SubscriptionID},
+		{envResourceGroup, &o.ResourceGroup},
+		{envInstanceSize, &o.MachineType},
+		{envRegion, &o.Zone},
+		{envAzureSubscriptionID, &o.SubscriptionID},
 	} {
 		v, err := FromEnvOrError(f.key)
 		if err != nil {
@@ -77,7 +77,7 @@ func loadRequired(o *Options) error {
 }
 
 func loadDisk(o *Options) error {
-	image, err := FromEnvOrError(AZURE_IMAGE)
+	image, err := FromEnvOrError(envImage)
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func loadDisk(o *Options) error {
 		Version:   parts[3],
 	}
 
-	diskSize, err := FromEnvOrError(AZURE_DISK_SIZE)
+	diskSize, err := FromEnvOrError(envDiskSize)
 	if err != nil {
 		return err
 	}
@@ -101,13 +101,13 @@ func loadDisk(o *Options) error {
 		return err
 	}
 
-	o.DiskType, err = FromEnvOrError(AZURE_DISK_TYPE)
+	o.DiskType, err = FromEnvOrError(envDiskType)
 	return err
 }
 
 func loadOptional(o *Options) error {
-	o.CustomData = os.Getenv(AZURE_CUSTOM_DATA)
-	tags, err := parseTags(os.Getenv(AZURE_TAGS))
+	o.CustomData = os.Getenv(envCustomData)
+	tags, err := parseTags(os.Getenv(envTags))
 	if err != nil {
 		return err
 	}

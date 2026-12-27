@@ -38,9 +38,9 @@ func (cmd *InitCmd) Run(
 		return errors.Errorf("CIVO_API_KEY is not set")
 	}
 
-	civoRegion := os.Getenv("CIVO_REGION")
+	civoRegion := os.Getenv("REGION")
 	if civoRegion == "" {
-		return errors.Errorf("CIVO_REGION is not set")
+		return errors.Errorf("REGION is not set")
 	}
 
 	_, err := options.FromEnv(true, true)

@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	instanceTypeOptionName = "CIVO_INSTANCE_TYPE"
+	instanceTypeOptionName = "INSTANCE_TYPE"
 
 	providerName = "civo"
 )
@@ -58,8 +58,8 @@ func buildOptionGroups() []spec.OptionGroup {
 			Name:           "CIVO options",
 			DefaultVisible: true,
 			Options: []string{
-				"CIVO_DISK_SIZE",
-				"CIVO_DISK_IMAGE",
+				"DISK_SIZE",
+				"DISK_IMAGE",
 				instanceTypeOptionName,
 			},
 		},
@@ -98,7 +98,7 @@ func buildCoreOptions() spec.Options {
 			Required:    true,
 			Password:    true,
 		},
-		"CIVO_REGION": {
+		"REGION": {
 			Description: "The civo cloud region to create the VM in. E.g. LON1",
 			Required:    true,
 			Suggestions: []string{
@@ -113,11 +113,11 @@ func buildCoreOptions() spec.Options {
 
 func buildInstanceOptions() spec.Options {
 	return spec.Options{
-		"CIVO_DISK_SIZE": {
+		"DISK_SIZE": {
 			Description: "The disk size to use.",
 			Default:     "40",
 		},
-		"CIVO_DISK_IMAGE": {
+		"DISK_IMAGE": {
 			Description: "The disk image to use.",
 			Default:     "d927ad2f-5073-4ed6-b2eb-b8e61aef29a8",
 		},

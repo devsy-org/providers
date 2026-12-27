@@ -8,13 +8,13 @@ optionGroups:
   defaultVisible: true
   options:
   - AZURE_SUBSCRIPTION_ID
-  - AZURE_RESOURCE_GROUP
-  - AZURE_REGION
-  - AZURE_DISK_SIZE
-  - AZURE_DISK_TYPE
-  - AZURE_IMAGE
-  - AZURE_INSTANCE_SIZE
-  - AZURE_TAGS
+  - RESOURCE_GROUP
+  - REGION
+  - DISK_SIZE
+  - DISK_TYPE
+  - IMAGE
+  - INSTANCE_SIZE
+  - TAGS
 - name: Agent options
   options:
   - AGENT_PATH
@@ -23,17 +23,21 @@ optionGroups:
   - INJECT_GIT_CREDENTIALS
 - name: Advanced options
   options:
-  - AZURE_CUSTOM_DATA
+  - CUSTOM_DATA
 options:
   AGENT_PATH:
     description: The path where to inject the Devsy agent to.
     default: /var/lib/toolbox/devsy
-  AZURE_CUSTOM_DATA:
+  AZURE_SUBSCRIPTION_ID:
+    description: The azure subscription id
+    required: true
+    command: az account show --query id --output tsv || true
+  CUSTOM_DATA:
     description: The custom data to inject into the VM. E.g. cloud-init.txt or base64 string
-  AZURE_DISK_SIZE:
+  DISK_SIZE:
     description: The disk size to use.
     default: "40"
-  AZURE_DISK_TYPE:
+  DISK_TYPE:
     description: The disk type to use.
     default: StandardSSD_LRS
     suggestions:
@@ -43,10 +47,19 @@ options:
     - Premium_LRS
     - PremiumV2_LRS
     - Premium_ZRS
-  AZURE_IMAGE:
+  IMAGE:
     description: The disk image to use.
     default: Canonical:0001-com-ubuntu-server-jammy:22_04-lts-gen2:latest
-  AZURE_INSTANCE_SIZE:
+  INACTIVITY_TIMEOUT:
+    description: If defined, will automatically stop the VM after the inactivity period.
+    default: 10m
+  INJECT_DOCKER_CREDENTIALS:
+    description: If Devsy should inject docker credentials into the remote host.
+    default: "true"
+  INJECT_GIT_CREDENTIALS:
+    description: If Devsy should inject git credentials into the remote host.
+    default: "true"
+  INSTANCE_SIZE:
     description: The machine type to use.
     default: Standard_D4s_v3
     suggestions:
@@ -87,10 +100,10 @@ options:
     - Standard_F64s_v2
     - Standard_F72s_v2
     - Standard_F8s_v2
-  AZURE_REGION:
+  REGION:
     description: The azure region to use
     required: true
-    command: printf "%s" "${AZURE_REGION:-}" || true
+    command: printf "%s" "${REGION:-}" || true
     suggestions:
     - australiacentral
     - australiaeast
@@ -132,25 +145,12 @@ options:
     - westus
     - westus2
     - westus3
-  AZURE_RESOURCE_GROUP:
+  RESOURCE_GROUP:
     description: The azure resource group name
     required: true
-    command: "printf \"%s\" \"${AZURE_RESOURCE_GROUP:-$(az group list | jq '.[0].name' | tr -d '\\\"')}\" || true"
-  AZURE_SUBSCRIPTION_ID:
-    description: The azure subscription id
-    required: true
-    command: az account show --query id --output tsv || true
-  AZURE_TAGS:
+    command: "printf \"%s\" \"${RESOURCE_GROUP:-$(az group list | jq '.[0].name' | tr -d '\\\"')}\" || true"
+  TAGS:
     description: Extra tags to apply to all created resources. Comma separated list, e.g. myTag=myvalue,myTag2=myValue2
-  INACTIVITY_TIMEOUT:
-    description: If defined, will automatically stop the VM after the inactivity period.
-    default: 10m
-  INJECT_DOCKER_CREDENTIALS:
-    description: If Devsy should inject docker credentials into the remote host.
-    default: "true"
-  INJECT_GIT_CREDENTIALS:
-    description: If Devsy should inject git credentials into the remote host.
-    default: "true"
 agent:
   path: ${AGENT_PATH}
   inactivityTimeout: ${INACTIVITY_TIMEOUT}
@@ -202,12 +202,12 @@ machineProfiles:
   large:
     description: 8 vCPUs, 32 GB memory
     options:
-      AZURE_INSTANCE_SIZE: Standard_D8s_v5
+      INSTANCE_SIZE: Standard_D8s_v5
   medium:
     description: 4 vCPUs, 16 GB memory
     options:
-      AZURE_INSTANCE_SIZE: Standard_D4s_v5
+      INSTANCE_SIZE: Standard_D4s_v5
   small:
     description: 2 vCPUs, 8 GB memory
     options:
-      AZURE_INSTANCE_SIZE: Standard_D2s_v5
+      INSTANCE_SIZE: Standard_D2s_v5

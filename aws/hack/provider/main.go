@@ -9,7 +9,7 @@ import (
 const (
 	providerName = "aws"
 
-	instanceTypeOptionName = "AWS_INSTANCE_TYPE"
+	instanceTypeOptionName = "INSTANCE_TYPE"
 
 	valueTrue   = "true"
 	valueFalse  = "false"
@@ -63,10 +63,10 @@ func buildDeploymentOptionGroup() spec.OptionGroup {
 		Name:           "Deployment options",
 		DefaultVisible: true,
 		Options: []string{
-			"AWS_DEPLOYMENT_MODE",
-			"AWS_KUBERNETES_NAMESPACE",
-			"AWS_K3S_VERSION",
-			"AWS_K3S_CHANNEL",
+			"DEPLOYMENT_MODE",
+			"KUBERNETES_NAMESPACE",
+			"K3S_VERSION",
+			"K3S_CHANNEL",
 		},
 	}
 }
@@ -82,33 +82,33 @@ func buildOptionGroups() []spec.OptionGroup {
 				"AWS_SECRET_ACCESS_KEY",
 				"AWS_SESSION_TOKEN",
 				"AWS_PROFILE",
-				"AWS_AMI",
-				"AWS_DISK_SIZE",
-				"AWS_ROOT_DEVICE",
+				"AMI",
+				"DISK_SIZE",
+				"ROOT_DEVICE",
 				instanceTypeOptionName,
-				"AWS_VPC_ID",
-				"AWS_SUBNET_ID",
-				"AWS_SECURITY_GROUP_ID",
-				"AWS_SSH_INGRESS_CIDR",
-				"AWS_INSTANCE_PROFILE_ARN",
-				"AWS_INSTANCE_TAGS",
-				"AWS_USE_INSTANCE_CONNECT_ENDPOINT",
-				"AWS_INSTANCE_CONNECT_ENDPOINT_ID",
-				"AWS_USE_SPOT_INSTANCE",
-				"AWS_SPOT_INSTANCE_TYPE",
-				"AWS_USE_SESSION_MANAGER",
-				"AWS_KMS_KEY_ARN_FOR_SESSION_MANAGER",
-				"AWS_USE_ROUTE53",
-				"AWS_ROUTE53_ZONE_NAME",
-				"AWS_AVAILABILITY_ZONE",
-				"AWS_USE_NESTED_VIRTUALIZATION",
-				"AWS_DATA_VOLUME_SNAPSHOT_ID",
-				"AWS_DATA_VOLUME_SIZE",
-				"AWS_DATA_VOLUME_DEVICE",
-				"AWS_DATA_VOLUME_MOUNT_PATH",
-				"AWS_DATA_VOLUME_TYPE",
-				"AWS_HOOK_POST_SSH",
-				"AWS_HOOK_POST_VOLUME",
+				"VPC_ID",
+				"SUBNET_ID",
+				"SECURITY_GROUP_ID",
+				"SSH_INGRESS_CIDR",
+				"INSTANCE_PROFILE_ARN",
+				"INSTANCE_TAGS",
+				"USE_INSTANCE_CONNECT_ENDPOINT",
+				"INSTANCE_CONNECT_ENDPOINT_ID",
+				"USE_SPOT_INSTANCE",
+				"SPOT_INSTANCE_TYPE",
+				"USE_SESSION_MANAGER",
+				"KMS_KEY_ARN_FOR_SESSION_MANAGER",
+				"USE_ROUTE53",
+				"ROUTE53_ZONE_NAME",
+				"AVAILABILITY_ZONE",
+				"USE_NESTED_VIRTUALIZATION",
+				"DATA_VOLUME_SNAPSHOT_ID",
+				"DATA_VOLUME_SIZE",
+				"DATA_VOLUME_DEVICE",
+				"DATA_VOLUME_MOUNT_PATH",
+				"DATA_VOLUME_TYPE",
+				"HOOK_POST_SSH",
+				"HOOK_POST_VOLUME",
 			},
 		},
 		{
@@ -147,26 +147,26 @@ func buildOptions() spec.Options {
 
 func deploymentOptions() spec.Options {
 	return spec.Options{
-		"AWS_DEPLOYMENT_MODE": {
+		"DEPLOYMENT_MODE": {
 			Description: "How the devcontainer runs on the instance. " +
 				"'docker' runs it as a Docker container (default). " +
 				"'kubernetes' installs K3s on the instance and runs it as a pod.",
 			Default:     "docker",
 			Suggestions: []string{"docker", "kubernetes"},
 		},
-		"AWS_KUBERNETES_NAMESPACE": {
+		"KUBERNETES_NAMESPACE": {
 			Description: "The Kubernetes namespace for the devcontainer pod. " +
-				"Only used when AWS_DEPLOYMENT_MODE is kubernetes.",
+				"Only used when DEPLOYMENT_MODE is kubernetes.",
 			Default: "devsy",
 		},
-		"AWS_K3S_VERSION": {
+		"K3S_VERSION": {
 			Description: "Pin a specific K3s version (e.g. v1.30.2+k3s1) to install. " +
-				"Defaults to the latest stable. Only used when AWS_DEPLOYMENT_MODE is kubernetes.",
+				"Defaults to the latest stable. Only used when DEPLOYMENT_MODE is kubernetes.",
 			Default: "",
 		},
-		"AWS_K3S_CHANNEL": {
+		"K3S_CHANNEL": {
 			Description: "K3s release channel to install from (e.g. stable, latest). " +
-				"Ignored when AWS_K3S_VERSION is set. Only used when AWS_DEPLOYMENT_MODE is kubernetes.",
+				"Ignored when K3S_VERSION is set. Only used when DEPLOYMENT_MODE is kubernetes.",
 			Default: "",
 		},
 	}
@@ -216,27 +216,27 @@ func credentialOptions() spec.Options {
 
 func instanceOptions() spec.Options {
 	return spec.Options{
-		"AWS_DISK_SIZE": {
+		"DISK_SIZE": {
 			Description: "The disk size to use.",
 			Default:     "40",
 		},
-		"AWS_ROOT_DEVICE": {
+		"ROOT_DEVICE": {
 			Description: "The root device of the disk image.",
 			Default:     "",
 		},
-		"AWS_AMI": {
+		"AMI": {
 			Description: "The disk image to use.",
 			Default:     "",
 		},
-		"AWS_INSTANCE_PROFILE_ARN": {
+		"INSTANCE_PROFILE_ARN": {
 			Description: "The instance profile ARN to use",
 			Default:     "",
 		},
-		"AWS_INSTANCE_TAGS": {
+		"INSTANCE_TAGS": {
 			Description: "Additional flags to add to the instance in the form of \"Name=XXX,Value=YYY Name=ZZZ,Value=WWW\"",
 			Default:     "",
 		},
-		"AWS_USE_NESTED_VIRTUALIZATION": {
+		"USE_NESTED_VIRTUALIZATION": {
 			Description: "If defined, nested virtualization will be enabled for the EC2 instance.",
 			Type:        typeBoolean,
 			Default:     valueFalse,
@@ -246,50 +246,50 @@ func instanceOptions() spec.Options {
 
 func networkingOptions() spec.Options {
 	return spec.Options{
-		"AWS_VPC_ID": {
+		"VPC_ID": {
 			Description: "The vpc id to use.",
 			Default:     "",
 		},
-		"AWS_SUBNET_ID": {
+		"SUBNET_ID": {
 			Description: "The subnet id to use. Can also be multiple once separated by a comma. " +
 				"By default the one with the most available IPs is chosen. " +
-				"Can be overridden by AWS_AVAILABILITY_ZONE.",
+				"Can be overridden by AVAILABILITY_ZONE.",
 			Default: "",
 		},
-		"AWS_SECURITY_GROUP_ID": {
+		"SECURITY_GROUP_ID": {
 			Description: "The security group id to use. Multiple can be specified by separating with a comma.",
 			Default:     "",
 		},
-		"AWS_SSH_INGRESS_CIDR": {
+		"SSH_INGRESS_CIDR": {
 			Description: "CIDR allowed to reach SSH (port 22) on a provider-created security group. " +
 				"Defaults to 0.0.0.0/0; set to a trusted range to restrict access. " +
 				"Ignored when a security group is supplied or Session Manager is used.",
 			Default: "0.0.0.0/0",
 		},
-		"AWS_AVAILABILITY_ZONE": {
+		"AVAILABILITY_ZONE": {
 			Description: "The name of the AWS availability zone can be specified to choose a subnet out of the desired zone.",
 			Default:     "",
 		},
-		"AWS_USE_INSTANCE_CONNECT_ENDPOINT": {
+		"USE_INSTANCE_CONNECT_ENDPOINT": {
 			Description: "If defined, will try to connect to the ec2 instance via the " +
 				"default instance connect endpoint for the current subnet",
 			Type:    typeBoolean,
 			Default: valueFalse,
 		},
-		"AWS_INSTANCE_CONNECT_ENDPOINT_ID": {
+		"INSTANCE_CONNECT_ENDPOINT_ID": {
 			Description: "Specify which instance connect endpoint to use. " +
-				"Only works with AWS_USE_INSTANCE_CONNECT_ENDPOINT enabled",
+				"Only works with USE_INSTANCE_CONNECT_ENDPOINT enabled",
 			Default: "",
 		},
-		"AWS_USE_SPOT_INSTANCE": {
+		"USE_SPOT_INSTANCE": {
 			Description: "Prefer the Spot instead of On-Demand instances.",
 			Type:        typeBoolean,
 			Default:     valueFalse,
 		},
-		"AWS_SPOT_INSTANCE_TYPE": {
+		"SPOT_INSTANCE_TYPE": {
 			Description: "The spot instance request type. Use 'persistent' to keep the request " +
 				"active after interruption, or 'one-time' for a single fulfillment attempt. " +
-				"Only used when AWS_USE_SPOT_INSTANCE is true.",
+				"Only used when USE_SPOT_INSTANCE is true.",
 			Default:     "persistent",
 			Suggestions: []string{"persistent", "one-time"},
 		},
@@ -298,24 +298,24 @@ func networkingOptions() spec.Options {
 
 func connectivityOptions() spec.Options {
 	return spec.Options{
-		"AWS_USE_SESSION_MANAGER": {
+		"USE_SESSION_MANAGER": {
 			Description: "If defined, will try to connect to the ec2 instance via the AWS Session Manager",
 			Type:        typeBoolean,
 			Default:     valueFalse,
 		},
-		"AWS_KMS_KEY_ARN_FOR_SESSION_MANAGER": {
+		"KMS_KEY_ARN_FOR_SESSION_MANAGER": {
 			Description: "Specify the KMS key ARN to use for the AWS Session Manager",
 			Default:     "",
 		},
-		"AWS_USE_ROUTE53": {
+		"USE_ROUTE53": {
 			Description: "If defined, will try to create a Route53 record for the machine's IP address " +
 				"and use that hostname upon machine connection. If activated, the Route53 zone " +
-				"can be configured by AWS_ROUTE53_ZONE_NAME or if not, it is tried to lookup " +
+				"can be configured by ROUTE53_ZONE_NAME or if not, it is tried to lookup " +
 				"by the tag `devsy=devsy`",
 			Type:    typeBoolean,
 			Default: valueFalse,
 		},
-		"AWS_ROUTE53_ZONE_NAME": {
+		"ROUTE53_ZONE_NAME": {
 			Description: "The zone name of a Route53 hosted zone to use for the machine's DNS name",
 			Default:     "",
 		},
@@ -345,37 +345,37 @@ func agentOptions() spec.Options {
 
 func dataVolumeOptions() spec.Options {
 	return spec.Options{
-		"AWS_DATA_VOLUME_SNAPSHOT_ID": {
+		"DATA_VOLUME_SNAPSHOT_ID": {
 			Description: "EBS snapshot ID to restore as a secondary data volume. " +
 				"When set, the instance launches with a pre-populated volume, " +
 				"useful for skipping dependency installs and other lengthy setup.",
 			Default: "",
 		},
-		"AWS_DATA_VOLUME_SIZE": {
+		"DATA_VOLUME_SIZE": {
 			Description: "Size in GB for the secondary data volume. " +
 				"Required for new blank volumes. " +
 				"When restoring from a snapshot, defaults to the snapshot size.",
 			Default: "",
 		},
-		"AWS_DATA_VOLUME_DEVICE": {
+		"DATA_VOLUME_DEVICE": {
 			Description: "Device name for the secondary data volume.",
 			Default:     "/dev/xvdf",
 		},
-		"AWS_DATA_VOLUME_MOUNT_PATH": {
+		"DATA_VOLUME_MOUNT_PATH": {
 			Description: "Mount path for the secondary data volume inside the instance.",
 			Default:     "/data",
 		},
-		"AWS_DATA_VOLUME_TYPE": {
+		"DATA_VOLUME_TYPE": {
 			Description: "EBS volume type for the secondary data volume (e.g. gp3, gp2, st1, sc1).",
 			Default:     "gp3",
 		},
-		"AWS_HOOK_POST_SSH": {
+		"HOOK_POST_SSH": {
 			Description: "Commands or S3 script (s3://bucket/path.sh) to run after " +
 				"user creation and SSH key injection, before data volume mount. " +
 				"Runs as root. Failures are logged but do not halt instance setup.",
 			Default: "",
 		},
-		"AWS_HOOK_POST_VOLUME": {
+		"HOOK_POST_VOLUME": {
 			Description: "Commands or S3 script (s3://bucket/path.sh) to run after " +
 				"data volume mount, at the end of the user-data script. " +
 				"Runs as root. Failures are logged but do not halt instance setup.",
@@ -396,11 +396,11 @@ func buildAgent(r *spec.Release) spec.Agent {
 	//nolint:gosec // manifest template literals, not credentials
 	return spec.Agent{
 		Path:   "${AGENT_PATH}",
-		Driver: "${AWS_DEPLOYMENT_MODE}",
+		Driver: "${DEPLOYMENT_MODE}",
 		Kubernetes: &spec.Kubernetes{
 			// K3s writes its admin kubeconfig here; the agent reads it locally.
 			KubernetesConfig:    "/etc/rancher/k3s/k3s.yaml",
-			KubernetesNamespace: "${AWS_KUBERNETES_NAMESPACE}",
+			KubernetesNamespace: "${KUBERNETES_NAMESPACE}",
 			CreateNamespace:     valueTrue,
 		},
 		InactivityTimeout:       "${INACTIVITY_TIMEOUT}",
