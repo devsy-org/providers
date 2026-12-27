@@ -42,7 +42,7 @@ func runArgs(sandbox string, spec Spec, runtimeConf string) []string {
 func runtimeArgs(spec Spec) []string {
 	var args []string
 	if spec.User != "" {
-		args = append(args, "--user", spec.User)
+		args = append(args, "--user", guestUser(spec.User))
 	}
 	if spec.IdleTimeout > 0 {
 		args = append(args, "--idle-timeout", spec.IdleTimeout.String())
