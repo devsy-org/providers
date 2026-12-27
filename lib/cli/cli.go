@@ -26,6 +26,7 @@ func Root(provider string, commands ...*cobra.Command) *cobra.Command {
 }
 
 func Execute(root *cobra.Command) {
+	mustInitLogging()
 	machine.Shell{
 		Fatal:  fatal,
 		Errorf: log.Errorf,
@@ -33,6 +34,32 @@ func Execute(root *cobra.Command) {
 		Stderr: stderr,
 	}.Run(root.ExecuteContext)
 	_ = log.Sync()
+}
+
+func ExecuteWithoutSignals(root *cobra.Command) {
+	mustInitLogging()
+	err := root.Execute()
+	if err == nil {
+		_ = log.Sync()
+		return
+	}
+	code, ok := machine.ExitCode(err)
+	if output := stderr(err); len(output) > 0 {
+		log.Errorf("%s", output)
+	}
+	if !ok {
+		fatal(err)
+		os.Exit(1)
+	}
+	_ = log.Sync()
+	os.Exit(code)
+}
+
+func mustInitLogging() {
+	if err := initLogging(); err != nil {
+		fatal(err)
+		os.Exit(1)
+	}
 }
 
 func fatal(err error) {
@@ -62,12 +89,12 @@ func loggingConfig(getenv func(string) string) (log.Config, error) {
 	resolved, invalid := logging.ResolveProvider(level, getenv("DEVSY_LOG_FORMAT"))
 	if invalid.Level {
 		return fallback, errors.New(
-			"invalid DEVSY_LOG_LEVEL: expected error, warn, info, debug, or trace",
+			"invalid DEVSY_LOG_LEVEL: expected error|warn|info|debug|trace",
 		)
 	}
 	if invalid.Format {
 		return fallback, errors.New(
-			"invalid DEVSY_LOG_FORMAT: expected auto, json, text, plain, or logfmt",
+			"invalid DEVSY_LOG_FORMAT: expected auto|json|text|plain|logfmt",
 		)
 	}
 	return log.Config{

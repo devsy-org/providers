@@ -35,7 +35,7 @@ func TestLoggerLevelsAndRedaction(t *testing.T) {
 			t.Setenv("DEVSY_LOG_LEVEL", tc.level)
 			t.Setenv("DEVSY_LOG_FORMAT", "auto")
 			t.Setenv("LIMA_TEST_SECRET", "secret-canary-123")
-			if err := initLogger(); err != nil {
+			if err := NewRootCmd().PersistentPreRunE(nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			var output bytes.Buffer
@@ -77,7 +77,7 @@ func TestLoggerDebugFallback(t *testing.T) {
 			setOrUnsetEnv(t, "DEVSY_LOG_LEVEL", tc.level, unset)
 			setOrUnsetEnv(t, "DEVSY_DEBUG", tc.debug, unset)
 			t.Setenv("DEVSY_LOG_FORMAT", "json")
-			if err := initLogger(); err != nil {
+			if err := NewRootCmd().PersistentPreRunE(nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			if got := strings.Join(emittedLevels(t), ","); got != tc.want {
@@ -93,7 +93,7 @@ func TestLoggerFormats(t *testing.T) {
 			clearDevsyDebug(t)
 			t.Setenv("DEVSY_LOG_LEVEL", "info")
 			t.Setenv("DEVSY_LOG_FORMAT", format)
-			if err := initLogger(); err != nil {
+			if err := NewRootCmd().PersistentPreRunE(nil, nil); err != nil {
 				t.Fatal(err)
 			}
 			var output bytes.Buffer
@@ -119,7 +119,7 @@ func TestLoggerRejectsWhitespace(t *testing.T) {
 			t.Setenv("DEVSY_LOG_LEVEL", "")
 			t.Setenv("DEVSY_LOG_FORMAT", "")
 			t.Setenv(key, " info ")
-			if err := initLogger(); err == nil {
+			if err := NewRootCmd().PersistentPreRunE(nil, nil); err == nil {
 				t.Fatal("whitespace-padded configuration was accepted")
 			}
 		})

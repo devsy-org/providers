@@ -18,6 +18,12 @@ const (
 	testProbe      = "probe"
 )
 
+const (
+	logLevelEnv  = "DEVSY_LOG_LEVEL"
+	logFormatEnv = "DEVSY_LOG_FORMAT"
+	debugEnv     = "DEVSY_DEBUG"
+)
+
 func TestProviderLogging(t *testing.T) {
 	t.Cleanup(func() { log.Init(log.Config{}) })
 	for _, tc := range []struct {

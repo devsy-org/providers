@@ -12,3 +12,6 @@ func Execute() {
 `cli.MachineCommands` gives a machine provider `create`, `delete`, `start`,
 `stop` and `status` on a [lib/machine](../machine) engine. `cli.Command` makes
 any other command.
+
+`cli.ExecuteWithoutSignals` is for providers whose commands do not stop when
+their context is cancelled, so that an interrupt still ends the process.

@@ -3,13 +3,17 @@ package cli
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/devsy-org/providers/lib/machine"
 	"github.com/spf13/cobra"
 )
 
-const jsonFormat = "json"
+const (
+	jsonFormat = "json"
+	textFormat = "text"
+)
 
 func TestLoggingConfig(t *testing.T) {
 	for name, test := range map[string]struct {
@@ -58,6 +62,41 @@ func TestMachineCommandsReadTheMachineFromTheEnvironment(t *testing.T) {
 		err := command.RunE(command, nil)
 		if err == nil || !slices.Equal(got, []string{"box", "folder"}) {
 			t.Errorf("%s: got %v, %v", command.Use, got, err)
+		}
+	}
+}
+
+func TestEveryLevelAndFormat(t *testing.T) {
+	formats := map[string]string{
+		"": jsonFormat, "auto": jsonFormat, "json": jsonFormat, "text": textFormat,
+		"plain": textFormat, "PlAiN": textFormat, "logfmt": "logfmt",
+	}
+	for _, level := range []string{"", "error", "warn", "info", "debug", "trace", "TrAcE"} {
+		for format, want := range formats {
+			env := map[string]string{"DEVSY_LOG_LEVEL": level, "DEVSY_LOG_FORMAT": format}
+			config, err := loggingConfig(func(key string) string { return env[key] })
+			wantLevel := strings.ToLower(level)
+			if wantLevel == "" {
+				wantLevel = "info"
+			}
+			if err != nil || config.Level != wantLevel || config.Format != want {
+				t.Errorf("level %q format %q: got %+v, %v", level, format, config, err)
+			}
+		}
+	}
+}
+
+func TestInvalidValuesAreNotEchoed(t *testing.T) {
+	const secret = "secret-value-canary"
+	for _, key := range []string{"DEVSY_LOG_LEVEL", "DEVSY_LOG_FORMAT"} {
+		_, err := loggingConfig(func(asked string) string {
+			if asked == key {
+				return secret
+			}
+			return ""
+		})
+		if err == nil || strings.Contains(err.Error(), secret) {
+			t.Errorf("%s: %v", key, err)
 		}
 	}
 }

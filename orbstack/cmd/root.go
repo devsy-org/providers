@@ -1,21 +1,16 @@
 package cmd
 
 import (
-	"errors"
-	"os"
-	"os/exec"
-
-	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/lib/cli"
 	"github.com/spf13/cobra"
 )
 
 func NewRootCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:           "devsy-provider-orbstack",
-		Short:         "OrbStack Provider commands",
-		SilenceErrors: true,
-		SilenceUsage:  true,
-	}
+	return cli.Root("orbstack")
+}
+
+func Execute() {
+	cli.ExecuteWithoutSignals(BuildRoot())
 }
 
 func BuildRoot() *cobra.Command {
@@ -28,24 +23,4 @@ func BuildRoot() *cobra.Command {
 	rootCmd.AddCommand(NewStopCmd())
 	rootCmd.AddCommand(NewStatusCmd())
 	return rootCmd
-}
-
-func initLogger() {
-	cfg := log.Config{Verbosity: 1}
-	if os.Getenv("DEVSY_DEBUG") == "true" {
-		cfg.Debug = true
-	}
-	log.Init(cfg)
-}
-
-// Execute propagates the inner process's exit code so devsy sees it verbatim.
-func Execute() {
-	initLogger()
-	if err := BuildRoot().Execute(); err != nil {
-		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-			os.Exit(exitErr.ExitCode())
-		}
-		log.Errorf("%v", err)
-		os.Exit(1)
-	}
 }

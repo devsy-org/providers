@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/devsy-org/devsy v1.36.0
+	github.com/devsy-org/providers/lib/cli v0.0.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/onsi/ginkgo/v2 v2.33.1
 	github.com/onsi/gomega v1.44.0
@@ -57,6 +58,7 @@ require (
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/devsy-org/devsy/logging v0.0.0-20261224063040-3a33b7c78ab6 // indirect
 	github.com/devsy-org/devsy/runtime-sdk v0.0.0-20261227051000-2c7ea950bc82 // indirect
+	github.com/devsy-org/providers/lib/machine v0.0.0 // indirect
 	github.com/distribution/reference v0.6.0 // indirect
 	github.com/docker/cli v29.8.2+incompatible // indirect
 	github.com/docker/docker v28.5.2+incompatible // indirect
@@ -215,3 +217,7 @@ require (
 )
 
 replace github.com/devsy-org/providers/lib/spec => ../lib/spec
+
+replace github.com/devsy-org/providers/lib/cli => ../lib/cli
+
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine

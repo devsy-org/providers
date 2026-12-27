@@ -6,6 +6,7 @@ require (
 	cloud.google.com/go/compute v1.66.0
 	github.com/devsy-org/devsy v1.36.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261224063040-3a33b7c78ab6
+	github.com/devsy-org/providers/lib/cli v0.0.0
 	github.com/devsy-org/providers/lib/machine v0.0.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/googleapis/gax-go/v2 v2.23.0
@@ -112,3 +113,5 @@ require (
 replace github.com/devsy-org/providers/lib/machine => ../lib/machine
 
 replace github.com/devsy-org/providers/lib/spec => ../lib/spec
+
+replace github.com/devsy-org/providers/lib/cli => ../lib/cli

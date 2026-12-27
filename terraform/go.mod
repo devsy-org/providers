@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/devsy-org/devsy v1.36.0
+	github.com/devsy-org/providers/lib/cli v0.0.0
 	github.com/devsy-org/providers/lib/spec v0.0.0
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/hc-install v0.4.0
@@ -30,6 +31,7 @@ require (
 	github.com/creack/pty v1.1.24 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/devsy-org/devsy/logging v0.0.0-20261224063040-3a33b7c78ab6 // indirect
+	github.com/devsy-org/providers/lib/machine v0.0.0 // indirect
 	github.com/docker/cli v29.8.2+incompatible // indirect
 	github.com/docker/docker v28.5.2+incompatible // indirect
 	github.com/docker/docker-credential-helpers v0.9.10 // indirect
@@ -100,3 +102,7 @@ require (
 )
 
 replace github.com/devsy-org/providers/lib/spec => ../lib/spec
+
+replace github.com/devsy-org/providers/lib/cli => ../lib/cli
+
+replace github.com/devsy-org/providers/lib/machine => ../lib/machine
