@@ -8,7 +8,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/devsy-org/devsy-runtime-sdk/runtimev1"
+	"github.com/devsy-org/devsy/runtime-sdk/runtimev1"
 	"github.com/devsy-org/providers/microsandbox/internal/msb"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"

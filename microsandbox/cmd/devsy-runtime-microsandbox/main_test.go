@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	sdkplugin "github.com/devsy-org/devsy-runtime-sdk/plugin"
-	"github.com/devsy-org/devsy-runtime-sdk/runtimev1"
+	sdkplugin "github.com/devsy-org/devsy/runtime-sdk/plugin"
+	"github.com/devsy-org/devsy/runtime-sdk/runtimev1"
 	hplugin "github.com/hashicorp/go-plugin"
 	"github.com/stretchr/testify/suite"
 	"google.golang.org/grpc/codes"

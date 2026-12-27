@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"github.com/devsy-org/devsy-runtime-sdk/runtimev1"
+	"github.com/devsy-org/devsy/runtime-sdk/runtimev1"
 )
 
 type pendingFrame struct {
