@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.53](https://github.com/devsy-org/providers/compare/ssh-v1.1.52...ssh-v1.1.53) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ssh:** restore connection hints for built-in SSH failures ([#83](https://github.com/devsy-org/providers/issues/83)) ([99d941f](https://github.com/devsy-org/providers/commit/99d941f5ceb3bd1fcb873a9449fb8a44b8a26037))
+
 ## [1.1.52](https://github.com/devsy-org/providers/compare/ssh-v1.1.51...ssh-v1.1.52) (2026-12-25)
 
 

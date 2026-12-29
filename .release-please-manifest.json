@@ -12,7 +12,7 @@
   "lima": "1.1.4",
   "microsandbox": "1.4.1",
   "orbstack": "1.1.4",
-  "ssh": "1.1.52",
+  "ssh": "1.1.53",
   "terraform": "1.1.1",
   "hetzner": "0.1.0"
 }
