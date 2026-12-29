@@ -107,6 +107,7 @@ func TestBuiltinDialCancellation(t *testing.T) {
 	if !errors.Is(err, dialErr) {
 		t.Fatalf("lost dial cause: %v", err)
 	}
+	requireUnclassified(t, err)
 }
 
 func pendingBuiltinPhase(t *testing.T, session bool) (*SSHProvider, <-chan struct{}) {
@@ -167,6 +168,7 @@ func TestBuiltinHandshakeCancellation(t *testing.T) {
 	if !errors.Is(err, net.ErrClosed) {
 		t.Fatalf("lost closed handshake cause: %v", err)
 	}
+	requireUnclassified(t, err)
 }
 
 func TestBuiltinSessionOpeningCancellation(t *testing.T) {

@@ -44,10 +44,10 @@ func (cmd *CommandCmd) Run(
 		return fmt.Errorf("command environment variable is missing")
 	}
 
-	return ssh.Command(
+	return logConnectionHint(ssh.Command(
 		ctx,
 		providerSSH,
 		command,
 		ssh.Streams{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr},
-	)
+	))
 }
