@@ -38,9 +38,9 @@ func (cmd *InitCmd) Run(
 	ctx context.Context,
 	providerSSH *ssh.SSHProvider,
 ) error {
-	return ssh.Init(
+	return logConnectionHint(ssh.Init(
 		ctx,
 		providerSSH,
 		ssh.Streams{Stdout: os.Stdout, Stderr: os.Stderr},
-	)
+	))
 }

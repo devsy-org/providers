@@ -61,7 +61,7 @@ func (provider *SSHProvider) execRemoteScript(
 	if err != nil {
 		return err
 	}
-	if log.LevelString() == log.LevelTraceName {
+	if log.TraceEnabled() {
 		args = append(args, "")
 		copy(args[1:], args[:len(args)-1])
 		args[0] = "-vv"
@@ -185,14 +185,14 @@ func (provider *SSHProvider) execBuiltinWithDial(
 	}
 	conn, err := dial(ctx, "tcp", addr)
 	if err != nil {
-		return fmt.Errorf("dial SSH: %w", err)
+		return fmt.Errorf("dial SSH: %w", classifyConnection(ctx, err))
 	}
 	defer func() { _ = conn.Close() }()
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	sshConn, channels, requests, err := cryptossh.NewClientConn(conn, addr, config)
 	if err != nil {
-		return fmt.Errorf("SSH handshake: %w", err)
+		return fmt.Errorf("SSH handshake: %w", classifyConnection(ctx, err))
 	}
 	client := cryptossh.NewClient(sshConn, channels, requests)
 	defer func() { _ = client.Close() }()
