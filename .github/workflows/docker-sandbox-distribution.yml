@@ -11,6 +11,9 @@ on:
       ref:
         required: false
         type: string
+      run_checks:
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,6 +40,10 @@ jobs:
         with:
           go-version-file: docker-sandbox/go.mod
           cache-dependency-path: docker-sandbox/go.sum
+      - if: inputs.run_checks
+        run: go test -race ./...
+      - if: inputs.run_checks
+        run: go vet ./...
       - name: Test, compile and execute on target platform
         shell: bash
         env:
