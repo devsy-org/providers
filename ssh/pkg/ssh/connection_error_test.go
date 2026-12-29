@@ -49,6 +49,8 @@ func TestBuiltinHandshakeClassification(t *testing.T) {
 	hostKey, err := cryptossh.NewSignerFromKey(key)
 	requireNoError(t, err)
 	rejecting.AddHostKey(hostKey)
+	limited := *rejecting
+	limited.MaxAuthTries = 1
 	for _, tc := range []struct {
 		name  string
 		serve func(net.Conn)
@@ -57,6 +59,11 @@ func TestBuiltinHandshakeClassification(t *testing.T) {
 		{
 			"rejected key",
 			func(conn net.Conn) { _, _, _, _ = cryptossh.NewServerConn(conn, rejecting) },
+			CodeAuthFailed,
+		},
+		{
+			"authentication attempt limit",
+			func(conn net.Conn) { _, _, _, _ = cryptossh.NewServerConn(conn, &limited) },
 			CodeAuthFailed,
 		},
 		{

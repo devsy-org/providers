@@ -24,7 +24,7 @@ func classifyConnection(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return err
 	}
-	if strings.Contains(err.Error(), "ssh: unable to authenticate") {
+	if isAuthFailure(err.Error()) {
 		return &ConnectionError{
 			Code: CodeAuthFailed,
 			Hint: "Check the SSH user and that the host accepts the key in your SSH config's " +
@@ -38,4 +38,9 @@ func classifyConnection(ctx context.Context, err error) error {
 			"the built-in client does not use ProxyJump or ProxyCommand.",
 		cause: err,
 	}
+}
+
+func isAuthFailure(message string) bool {
+	return strings.Contains(message, "ssh: unable to authenticate") ||
+		strings.Contains(message, "too many authentication failures")
 }
