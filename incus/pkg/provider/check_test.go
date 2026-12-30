@@ -16,7 +16,6 @@ func TestCheckIncusAccess(t *testing.T) {
 		{"project", "no-project", "INCUS_PROJECT"},
 		{"denied", "fail", "INCUS_PROJECT"},
 		{"profile", "", "INCUS_PROFILE"},
-		{"unset project", "no-project", ""},
 		{"missing", "", "PATH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -27,8 +26,6 @@ func TestCheckIncusAccess(t *testing.T) {
 				}
 			}
 			switch tc.name {
-			case "unset project":
-				t.Setenv("INCUS_PROJECT", "")
 			case "profile":
 				t.Setenv("INCUS_PROFILE", "private-name")
 			case "missing":
@@ -41,6 +38,15 @@ func TestCheckIncusAccess(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCheckUnsetProject(t *testing.T) {
+	root := simulator(t)
+	t.Setenv("INCUS_PROJECT", "")
+	if err := os.WriteFile(filepath.Join(root, "no-project"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkAccess(t, "")
 }
 
 func checkAccess(t *testing.T, want string) {
