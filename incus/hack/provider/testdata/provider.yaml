@@ -1,0 +1,45 @@
+name: incus
+version: v0.0.0
+description: Run Docker workspaces in local Incus system containers or virtual machines.
+options:
+  INACTIVITY_TIMEOUT:
+    description: Stop the machine after it has been idle this long.
+    default: 10m
+  INCUS_IMAGE:
+    description: Linux image alias or fingerprint to launch.
+    default: images:ubuntu/24.04
+  INCUS_PROFILE:
+    description: Existing profile with a root disk and network for the guest.
+    default: default
+  INCUS_PROJECT:
+    description: Existing project on the local Incus server.
+    default: default
+  INCUS_TYPE:
+    description: Use a nested unprivileged system container or a virtual machine.
+    default: container
+    enum:
+    - container
+    - vm
+agent:
+  driver: docker
+  inactivityTimeout: ${INACTIVITY_TIMEOUT}
+  exec:
+    shutdown: systemctl poweroff
+binaries:
+  INCUS_PROVIDER:
+  - os: linux
+    arch: amd64
+    path: https://github.com/devsy-org/devsy-provider-incus/releases/download/v0.0.0/devsy-provider-incus-linux-amd64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+  - os: linux
+    arch: arm64
+    path: https://github.com/devsy-org/devsy-provider-incus/releases/download/v0.0.0/devsy-provider-incus-linux-arm64
+    checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+exec:
+  command: ${INCUS_PROVIDER} command
+  create: ${INCUS_PROVIDER} create
+  delete: ${INCUS_PROVIDER} delete
+  init: ${INCUS_PROVIDER} init
+  start: ${INCUS_PROVIDER} start
+  status: ${INCUS_PROVIDER} status
+  stop: ${INCUS_PROVIDER} stop
