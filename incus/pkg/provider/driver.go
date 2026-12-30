@@ -112,11 +112,11 @@ func stateOf(status string) (machine.State, error) {
 	switch status {
 	case "Running":
 		return machine.StateRunning, nil
-	case "Stopped":
+	case "Stopped", "Frozen", "Error":
 		return machine.StateStopped, nil
 	case "Starting":
 		return machine.StateStarting, nil
-	case "Stopping":
+	case "Stopping", "Freezing":
 		return machine.StateStopping, nil
 	default:
 		return 0, fmt.Errorf("unexpected Incus state %q", status)
