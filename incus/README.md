@@ -50,7 +50,11 @@ These limits apply to the outer guest, including Docker and all its containers. 
 
 Keep the machine folder and project selection until deletion. Instances have names beginning with devsy- and a user.devsy.machine config key. If the local machine record is lost or the instance was replaced, the provider refuses to operate on it. Inspect it in Incus before deciding how to recover it.
 
-Stopping gives the guest 60 seconds to shut down cleanly. Save your work before stopping. On slow nested VM hosts, allow several minutes for the Incus guest agent to start.
+Stopping gives the guest 120 seconds to shut down cleanly. Save your work before stopping. Devsy does not force the guest off if a stop times out.
+
+On slow nested VM hosts, allow several minutes for the Incus guest agent to start. Devsy waits for `sysinit.target` before copying the helper so that boot cleanup cannot remove the transfer in progress. When resuming a guest, Devsy also waits up to two minutes for an enabled `docker.service` to become active, within the overall start deadline. It does not enable or start a disabled service.
+
+If you retry after a failure, Devsy checks the services again even if Incus reports the guest as running. To inspect them, substitute your configured `INCUS_PROJECT` and guest name in `incus --project=<project> exec local:<instance> -- systemctl status sysinit.target docker.service`.
 
 ## Development
 

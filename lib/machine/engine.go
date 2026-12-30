@@ -402,6 +402,19 @@ func (e *Engine) deleteResource(ctx context.Context, res Resource) error {
 	return nil
 }
 
+type resumeWaiter interface {
+	WaitForResume(context.Context, Instance) error
+}
+
+func (e *Engine) resumed(ctx context.Context, inst Instance) (bool, error) {
+	if waiter, ok := e.Driver.(resumeWaiter); ok && !e.NoWait {
+		if err := waiter.WaitForResume(ctx, inst); err != nil {
+			return false, fmt.Errorf("resume %s: %w", inst.ID, err)
+		}
+	}
+	return true, nil
+}
+
 func (e *Engine) ensureRunning(ctx context.Context, timeout time.Duration) error {
 	requested := map[string]bool{}
 	spec := WaitSpec{
@@ -424,7 +437,7 @@ func (e *Engine) ensureRunning(ctx context.Context, timeout time.Duration) error
 			}
 			inst := instances[0]
 			if inst.State == StateRunning {
-				return true, nil
+				return e.resumed(ctx, inst)
 			}
 			if inst.State != StateStopped || requested[inst.ID] {
 				return false, nil

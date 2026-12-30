@@ -219,15 +219,21 @@ func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
 	return d.waitForGuest(ctx)
 }
 
-func (d *driver) Start(ctx context.Context, inst machine.Instance) error {
-	if _, err := incus(ctx, "start", "local:"+inst.ID).Output(); err != nil {
+func (*driver) Start(ctx context.Context, inst machine.Instance) error {
+	_, err := incus(ctx, "start", "local:"+inst.ID).Output()
+	return err
+}
+
+func (d *driver) WaitForResume(ctx context.Context, _ machine.Instance) error {
+	if err := d.waitForGuest(ctx); err != nil {
 		return err
 	}
-	return d.waitForGuest(ctx)
+	spec := machine.WaitSpec{What: "Docker in the resumed Incus guest", Timeout: 2 * time.Minute}
+	return machine.Wait(ctx, spec, d.dockerReady)
 }
 
 func (*driver) Stop(ctx context.Context, inst machine.Instance) error {
-	_, err := incus(ctx, "stop", "local:"+inst.ID, "--timeout=60").Output()
+	_, err := incus(ctx, "stop", "local:"+inst.ID, "--timeout=120").Output()
 	return err
 }
 
@@ -243,10 +249,34 @@ func (d *driver) Delete(ctx context.Context, inst machine.Instance) error {
 	return err
 }
 
+func (d *driver) dockerReady(ctx context.Context) (bool, error) {
+	const inspect = `if [ ! -S /run/systemd/private ]; then echo starting; exit 0; fi
+exec systemctl show docker.service -p UnitFileState -p ActiveState`
+	data, err := incus(ctx, "exec", "-T", "local:"+d.name, "--", "sh", "-c", inspect).Output()
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	if err != nil {
+		return false, fmt.Errorf("inspect Docker service in Incus guest: %w", err)
+	}
+	fields := strings.Fields(string(data))
+	if slices.Contains(fields, "starting") {
+		return false, nil
+	}
+	if !slices.Contains(fields, "UnitFileState=enabled") {
+		return true, nil
+	}
+	if slices.Contains(fields, "ActiveState=failed") {
+		return false, fmt.Errorf("guest %s failed to start Docker; check docker.service", d.name)
+	}
+	return slices.Contains(fields, "ActiveState=active"), nil
+}
+
 func (d *driver) waitForGuest(ctx context.Context) error {
-	spec := machine.WaitSpec{What: "Incus guest command service", Timeout: 9 * time.Minute}
+	spec := machine.WaitSpec{What: "Incus guest system initialization", Timeout: 9 * time.Minute}
 	return machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
-		err := incus(ctx, "exec", "-T", "local:"+d.name, "--", "true").Run()
+		err := incus(ctx, "exec", "-T", "local:"+d.name, "--",
+			"systemctl", "is-active", "--quiet", "sysinit.target").Run()
 		if _, ok := errors.AsType[*exec.ExitError](err); ok {
 			return false, nil
 		}
