@@ -37,6 +37,8 @@ func simulator(t *testing.T) string {
 	t.Setenv("INCUS_PROFILE", "trusted")
 	t.Setenv("INCUS_PROJECT", "team")
 	t.Setenv("INCUS_TYPE", containerType)
+	t.Setenv(cpuOption, "")
+	t.Setenv(memoryOption, "")
 	return root
 }
 
