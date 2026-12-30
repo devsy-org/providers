@@ -16,6 +16,7 @@ func TestCheckIncusAccess(t *testing.T) {
 		{"project", "no-project", "INCUS_PROJECT"},
 		{"denied", "fail", "INCUS_PROJECT"},
 		{"profile", "", "INCUS_PROFILE"},
+		{"unset project", "no-project", ""},
 		{"missing", "", "PATH"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -26,6 +27,8 @@ func TestCheckIncusAccess(t *testing.T) {
 				}
 			}
 			switch tc.name {
+			case "unset project":
+				t.Setenv("INCUS_PROJECT", "")
 			case "profile":
 				t.Setenv("INCUS_PROFILE", "private-name")
 			case "missing":

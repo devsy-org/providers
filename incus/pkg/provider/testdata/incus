@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-[ "$1" = --quiet ] && [ "$2" = --project=team ] || exit 81
+[ "$1" = --quiet ] || exit 81
+[ "$2" = --project=team ] || [ "$2" = --project= ] || exit 81
 shift 2
 case "$1" in
 info)

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -48,23 +49,21 @@ func incus(ctx context.Context, args ...string) *exec.Cmd {
 	return exec.CommandContext(ctx, "incus", append(flags, args...)...)
 }
 
+type checkStep struct {
+	args    []string
+	message string
+}
+
 func Check(ctx context.Context) error {
 	if _, err := exec.LookPath("incus"); err != nil {
 		return errors.New("install the Incus CLI and put incus on PATH")
 	}
-	project := cmp.Or(os.Getenv("INCUS_PROJECT"), "default")
+	project := os.Getenv("INCUS_PROJECT")
 	profile := cmp.Or(os.Getenv("INCUS_PROFILE"), "default")
-	steps := []struct {
-		args    []string
-		message string
-	}{
+	steps := []checkStep{
 		{
 			[]string{"info", "local:"},
 			"cannot reach local Incus; check the daemon with incus info local:",
-		},
-		{
-			[]string{"project", "show", "local:" + project},
-			"cannot read INCUS_PROJECT on the local Incus server",
 		},
 		{
 			[]string{"list", "local:", "--format=csv", "-c", "n"},
@@ -74,6 +73,12 @@ func Check(ctx context.Context) error {
 			[]string{"profile", "show", "local:" + profile},
 			"cannot read INCUS_PROFILE in the selected Incus project",
 		},
+	}
+	if project != "" {
+		steps = slices.Insert(steps, 1, checkStep{
+			[]string{"project", "show", "local:" + project},
+			"cannot read INCUS_PROJECT on the local Incus server",
+		})
 	}
 	for _, step := range steps {
 		if err := incus(ctx, step.args...).Run(); err != nil {
