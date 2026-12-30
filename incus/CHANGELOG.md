@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/devsy-org/providers/compare/incus-v0.1.0...incus-v0.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **incus:** keep paused and failed instances manageable ([#87](https://github.com/devsy-org/providers/issues/87)) ([fd2488f](https://github.com/devsy-org/providers/commit/fd2488f76aa8d352a5de1eac3ab2230ec5d082d6))
+
 ## 0.1.0 (2026-12-30)
 
 
