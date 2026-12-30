@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/devsy-org/providers/compare/incus-v0.1.3...incus-v0.1.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **incus:** wait for Docker on resume and allow graceful shutdown ([#94](https://github.com/devsy-org/providers/issues/94)) ([72e7e01](https://github.com/devsy-org/providers/commit/72e7e010c655b51bd0f7ab7ef3f2aa70aa56fec0))
+
 ## [0.1.3](https://github.com/devsy-org/providers/compare/incus-v0.1.2...incus-v0.1.3) (2026-12-30)
 
 
