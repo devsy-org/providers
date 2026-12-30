@@ -39,7 +39,10 @@ stop)
     [ "$3" = --timeout=120 ] || exit 90
     echo Stopped > "$SIM/${2#local:}/state"
     ;;
-start) echo Running > "$SIM/${2#local:}/state" ;;
+start)
+    [ "$(cat "$SIM/${2#local:}/state")" = Stopped ] || exit 89
+    echo Running > "$SIM/${2#local:}/state"
+    ;;
 delete)
     [ "$2" = --force ] || exit 86
     dir="$SIM/${3#local:}"

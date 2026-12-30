@@ -82,7 +82,16 @@ func TestFailedServiceBlocksResumeButNotCreation(t *testing.T) {
 	if err := e.Stop(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Start(t.Context()); err == nil || !strings.Contains(err.Error(), "docker.service") {
-		t.Fatalf("expected a Docker startup diagnostic, got %v", err)
+	for _, resume := range []func(context.Context) error{e.Start, e.Start, e.Create} {
+		if err := resume(
+			t.Context(),
+		); err == nil ||
+			!strings.Contains(err.Error(), "docker.service") {
+			t.Fatalf("expected a Docker startup diagnostic, got %v", err)
+		}
+	}
+	t.Setenv(simState, "active")
+	if err := engine(t, machineID, e.Folder).Start(t.Context()); err != nil {
+		t.Fatalf("resume after Docker recovered: %v", err)
 	}
 }

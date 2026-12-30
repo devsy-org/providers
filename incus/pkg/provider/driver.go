@@ -219,10 +219,12 @@ func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
 	return d.waitForGuest(ctx)
 }
 
-func (d *driver) Start(ctx context.Context, inst machine.Instance) error {
-	if _, err := incus(ctx, "start", "local:"+inst.ID).Output(); err != nil {
-		return err
-	}
+func (*driver) Start(ctx context.Context, inst machine.Instance) error {
+	_, err := incus(ctx, "start", "local:"+inst.ID).Output()
+	return err
+}
+
+func (d *driver) WaitForResume(ctx context.Context, _ machine.Instance) error {
 	if err := d.waitForGuest(ctx); err != nil {
 		return err
 	}
