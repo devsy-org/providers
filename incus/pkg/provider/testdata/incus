@@ -36,7 +36,7 @@ launch)
     if [ -e "$SIM/lost" ]; then exit 85; fi
     ;;
 stop)
-    [ "$3" = --timeout=60 ] || exit 90
+    [ "$3" = --timeout=120 ] || exit 90
     echo Stopped > "$SIM/${2#local:}/state"
     ;;
 start) echo Running > "$SIM/${2#local:}/state" ;;
@@ -50,6 +50,17 @@ exec)
     [ "$2" = -T ] && [ "$4" = -- ] || exit 87
     [ "$(cat "$SIM/${3#local:}/state")" = Running ] || exit 88
     shift 4
+    case "${3-}" in
+        *"systemctl show docker.service"*)
+            if [ "${SIM_STATE-}" = booting ]; then
+                echo starting
+                exit 0
+            fi
+            echo "UnitFileState=${SIM_UNIT-enabled}"
+            echo "ActiveState=${SIM_STATE-active}"
+            exit 0
+            ;;
+    esac
     exec "$@"
     ;;
 *) exit 89 ;;
