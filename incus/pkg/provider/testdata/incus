@@ -1,8 +1,18 @@
 #!/bin/sh
 set -eu
-[ "$1" = --quiet ] && [ "$2" = --project=team ] || exit 81
+[ "$1" = --quiet ] || exit 81
+[ "$2" = --project=team ] || [ "$2" = --project= ] || exit 81
 shift 2
 case "$1" in
+info)
+    [ "$2" = local: ] && [ ! -e "$SIM/offline" ] || exit 91
+    ;;
+project)
+    [ "$2" = show ] && [ "$3" = local:team ] && [ ! -e "$SIM/no-project" ] || exit 93
+    ;;
+profile)
+    [ "$2" = show ] && [ "$3" = local:trusted ] || { echo private-response >&2; exit 92; }
+    ;;
 list)
     [ "$2" = local: ] || exit 82
     if [ -e "$SIM/fail" ]; then exit 83; fi
