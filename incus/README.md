@@ -40,7 +40,7 @@ Use your configured project and profile names in place of `default`. These check
 
 Docker inside a system container depends on the host. Two setups are known to fail with the default `INCUS_TYPE=container`:
 
-- **Incus older than 6.0.6 on the 6.0 LTS series, or older than 6.19.** With a current runc, the dev container does not start and reports `open sysctl net.ipv4.ip_unprivileged_port_start file: reopen fd 8: permission denied`. Ubuntu 24.04 ships Incus 6.0.0 and fails this way. The same host passed with Incus 6.0.7. See the [Incus fix](https://github.com/lxc/incus/pull/2624) and the [upstream Incus packages](https://github.com/zabbly/incus).
+- **Incus 6.0 LTS older than 6.0.6, or a monthly release older than 6.19.** With a current runc, the dev container does not start and reports `open sysctl net.ipv4.ip_unprivileged_port_start file: reopen fd 8: permission denied`. Ubuntu 24.04 ships Incus 6.0.0 and fails this way. The same host passed with Incus 6.0.7. See the [Incus fix](https://github.com/lxc/incus/pull/2624) and the [upstream Incus packages](https://github.com/zabbly/incus).
 - **Ubuntu 26.04 hosts.** The host AppArmor profiles for `hostname` and `unix-chkpwd` also apply inside the dev container. Setup commands fail with `su: Authentication failure`, and `hostname` cannot load its libraries.
 
 On an affected host, use a VM instead, on a fresh installation with `devsy provider add incus -o INCUS_TYPE=vm`. A VM has its own kernel, so these host restrictions do not reach the dev container. Devsy does not turn off AppArmor, and doing so weakens the host.
