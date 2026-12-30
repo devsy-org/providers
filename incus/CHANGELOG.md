@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/devsy-org/providers/compare/incus-v0.1.1...incus-v0.1.2) (2026-12-30)
+
+
+### Features
+
+* **incus:** choose CPU and memory limits per machine ([#90](https://github.com/devsy-org/providers/issues/90)) ([c1f5126](https://github.com/devsy-org/providers/commit/c1f5126a0b3843ab96193f18b656f6acdbd810a7))
+
 ## [0.1.1](https://github.com/devsy-org/providers/compare/incus-v0.1.0...incus-v0.1.1) (2026-12-30)
 
 
