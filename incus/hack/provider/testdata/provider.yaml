@@ -5,9 +5,13 @@ options:
   INACTIVITY_TIMEOUT:
     description: Stop the machine after it has been idle this long.
     default: 10m
+  INCUS_CPUS:
+    description: CPU count. Leave empty to inherit the Incus profile.
   INCUS_IMAGE:
     description: Linux image alias or fingerprint to launch.
     default: images:ubuntu/24.04
+  INCUS_MEMORY_GIB:
+    description: Memory in whole GiB. Leave empty to inherit the Incus profile.
   INCUS_PROFILE:
     description: Existing profile with a root disk and network for the guest.
     default: default
@@ -43,3 +47,19 @@ exec:
   start: ${INCUS_PROVIDER} start
   status: ${INCUS_PROVIDER} status
   stop: ${INCUS_PROVIDER} stop
+machineProfiles:
+  large:
+    description: 8 CPUs, 16 GiB memory
+    options:
+      INCUS_CPUS: "8"
+      INCUS_MEMORY_GIB: "16"
+  medium:
+    description: 4 CPUs, 8 GiB memory
+    options:
+      INCUS_CPUS: "4"
+      INCUS_MEMORY_GIB: "8"
+  small:
+    description: 2 CPUs, 4 GiB memory
+    options:
+      INCUS_CPUS: "2"
+      INCUS_MEMORY_GIB: "4"

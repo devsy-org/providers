@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,9 +17,11 @@ import (
 )
 
 const (
-	attemptKey = "user.devsy.attempt"
-	machineKey = "user.devsy.machine"
-	vm         = "vm"
+	cpuOption    = "INCUS_CPUS"
+	memoryOption = "INCUS_MEMORY_GIB"
+	attemptKey   = "user.devsy.attempt"
+	machineKey   = "user.devsy.machine"
+	vm           = "vm"
 )
 
 type driver struct {
@@ -144,6 +147,24 @@ func launchArgs(d *driver, attempt string) ([]string, error) {
 	}
 	if profile := os.Getenv("INCUS_PROFILE"); profile != "" {
 		args = append(args, "--profile="+profile)
+	}
+	return withLimits(args)
+}
+
+func withLimits(args []string) ([]string, error) {
+	for _, limit := range []struct{ option, key, unit string }{
+		{cpuOption, "limits.cpu", ""},
+		{memoryOption, "limits.memory", "GiB"},
+	} {
+		value := os.Getenv(limit.option)
+		if value == "" {
+			continue
+		}
+		n, err := strconv.ParseUint(value, 10, 32)
+		if err != nil || n == 0 {
+			return nil, fmt.Errorf("%s must be a positive whole number", limit.option)
+		}
+		args = append(args, "-c", limit.key+"="+strconv.FormatUint(n, 10)+limit.unit)
 	}
 	return args, nil
 }

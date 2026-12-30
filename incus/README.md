@@ -19,7 +19,21 @@ The guest needs a shell and systemd. Devsy installs Docker there if it is missin
 | INCUS_PROJECT | Existing local project | default |
 | INCUS_PROFILE | Existing guest profile | default |
 | INCUS_TYPE | container or vm | container |
+| INCUS_CPUS | Positive whole CPU count | Inherit from Incus |
+| INCUS_MEMORY_GIB | Positive whole GiB of memory | Inherit from Incus |
 | INACTIVITY_TIMEOUT | Idle time before the guest powers off | 10m |
+
+## Choose a machine size
+
+Use `devsy provider profile list incus` to see the Devsy profiles. For a new guest, `small` sets 2 CPUs and 4 GiB, `medium` sets 4 CPUs and 8 GiB, and `large` sets 8 CPUs and 16 GiB. Choose a size your server can provide. For example, to give a small workspace an extra 2 GiB:
+
+```sh
+devsy workspace up . --provider incus --machine-profile small --provider-option INCUS_MEMORY_GIB=6
+```
+
+These limits apply to the outer guest, including Docker and all its containers. They do not edit the server's `INCUS_PROFILE` or resize existing machines. Without a size or individual overrides, Incus supplies its usual limits.
+
+## Recovery
 
 Keep the machine folder and project selection until deletion. Instances have names beginning with devsy- and a user.devsy.machine config key. If the local machine record is lost or the instance was replaced, the provider refuses to operate on it. Inspect it in Incus before deciding how to recover it.
 

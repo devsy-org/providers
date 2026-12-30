@@ -2,16 +2,36 @@ package main
 
 import "github.com/devsy-org/providers/lib/spec"
 
-const providerName = "incus"
+const (
+	providerName = "incus"
+	cpuOption    = "INCUS_CPUS"
+	memoryOption = "INCUS_MEMORY_GIB"
+)
 
 func main() {
 	spec.Main(providerName, define)
 }
 
+func size(cpus, memory string) spec.MachineProfile {
+	return spec.MachineProfile{
+		Description: cpus + " CPUs, " + memory + " GiB memory",
+		Options:     map[string]string{cpuOption: cpus, memoryOption: memory},
+	}
+}
+
 func define(r *spec.Release) spec.Provider {
 	return spec.Provider{
 		Description: "Run Docker workspaces in local Incus system containers or virtual machines.",
+		MachineProfiles: map[string]spec.MachineProfile{
+			"small":  size("2", "4"),
+			"medium": size("4", "8"),
+			"large":  size("8", "16"),
+		},
 		Options: spec.Options{
+			cpuOption: {Description: "CPU count. Leave empty to inherit the Incus profile."},
+			memoryOption: {
+				Description: "Memory in whole GiB. Leave empty to inherit the Incus profile.",
+			},
 			"INCUS_IMAGE": {
 				Description: "Linux image alias or fingerprint to launch.",
 				Default:     "images:ubuntu/24.04",
