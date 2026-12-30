@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,23 +75,27 @@ func TestLaunch(t *testing.T) {
 			if err := e.Create(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			args, err := os.ReadFile(filepath.Join(root, newDriver(machineID, e.Folder).name, "args"))
+			args, err := fs.ReadFile(os.DirFS(root), newDriver(machineID, e.Folder).name+"/args")
 			if err != nil {
 				t.Fatal(err)
 			}
-			text := string(args)
-			if !strings.Contains(text, "--profile=trusted") || strings.Contains(text, "privileged=true") {
-				t.Fatal(text)
-			}
-			if kind == vm {
-				if !strings.Contains(text, "--vm") || strings.Contains(text, "security.") {
-					t.Fatal(text)
-				}
-			} else if !strings.Contains(text, "security.privileged=false") ||
-				!strings.Contains(text, "security.nesting=true") {
-				t.Fatal(text)
-			}
+			checkLaunch(t, kind, string(args))
 		})
+	}
+}
+
+func checkLaunch(t *testing.T, kind, text string) {
+	t.Helper()
+	if !strings.Contains(text, "--profile=trusted") || strings.Contains(text, "privileged=true") {
+		t.Fatal(text)
+	}
+	if kind == vm {
+		if !strings.Contains(text, "--vm") || strings.Contains(text, "security.") {
+			t.Fatal(text)
+		}
+	} else if !strings.Contains(text, "security.privileged=false") ||
+		!strings.Contains(text, "security.nesting=true") {
+		t.Fatal(text)
 	}
 }
 
@@ -126,7 +131,8 @@ func TestReplacementIsLeftAlone(t *testing.T) {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	}
-	if data, err := os.ReadFile(path); err != nil || string(data) != "other" {
+	data, err := fs.ReadFile(os.DirFS(filepath.Dir(path)), "attempt")
+	if err != nil || string(data) != "other" {
 		t.Fatalf("replacement changed: %s %v", data, err)
 	}
 }
@@ -153,7 +159,12 @@ func TestCommand(t *testing.T) {
 	machinetest.CommandConformance(t, func(
 		ctx context.Context, command string, in io.Reader, out, stderr io.Writer,
 	) error {
-		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestCommandProcess$")
+		binary, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		//nolint:gosec // Re-execute this test binary for command stream and exit status checks.
+		cmd := exec.CommandContext(ctx, binary, "-test.run=^TestCommandProcess$")
 		cmd.Env = append(os.Environ(), "COMMAND="+command, "RUN_COMMAND_TEST=1")
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = in, out, stderr
 		return cmd.Run()

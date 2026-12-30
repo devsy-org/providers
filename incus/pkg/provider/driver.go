@@ -40,6 +40,7 @@ func NewEngine(machineID, folder string) (*machine.Engine, error) {
 
 func incus(ctx context.Context, args ...string) *exec.Cmd {
 	flags := []string{"--quiet", "--project=" + os.Getenv("INCUS_PROJECT")}
+	//nolint:gosec // Fixed client; the guest command follows the exec argument separator.
 	return exec.CommandContext(ctx, "incus", append(flags, args...)...)
 }
 
@@ -91,9 +92,8 @@ func (d *driver) Find(ctx context.Context) ([]machine.Instance, error) {
 		if entry.Name != d.name {
 			continue
 		}
-		if journal.Attempt == "" || entry.Config[attemptKey] != journal.Attempt ||
-			entry.Config[machineKey] != d.id {
-			return nil, fmt.Errorf("Incus instance %s: %w", d.name, machine.ErrNotMine)
+		if !entry.ownedBy(d.id, journal.Attempt) {
+			return nil, fmt.Errorf("incus instance %s: %w", d.name, machine.ErrNotMine)
 		}
 		state, err := stateOf(entry.Status)
 		if err != nil {
@@ -102,6 +102,10 @@ func (d *driver) Find(ctx context.Context) ([]machine.Instance, error) {
 		return []machine.Instance{{ID: d.name, State: state, Attempt: journal.Attempt}}, nil
 	}
 	return nil, nil
+}
+
+func (entry instance) ownedBy(id, attempt string) bool {
+	return attempt != "" && entry.Config[attemptKey] == attempt && entry.Config[machineKey] == id
 }
 
 func stateOf(status string) (machine.State, error) {
@@ -119,13 +123,15 @@ func stateOf(status string) (machine.State, error) {
 	}
 }
 
-func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
+func launchArgs(d *driver, attempt string) ([]string, error) {
 	image := os.Getenv("INCUS_IMAGE")
 	if image == "" || strings.HasPrefix(image, "-") {
-		return errors.New("INCUS_IMAGE must be an image alias or fingerprint")
+		return nil, errors.New("INCUS_IMAGE must be an image alias or fingerprint")
 	}
-	args := []string{"launch", image, "local:" + d.name,
-		"-c", machineKey + "=" + d.id, "-c", attemptKey + "=" + tx.Attempt()}
+	args := []string{
+		"launch", image, "local:" + d.name,
+		"-c", machineKey + "=" + d.id, "-c", attemptKey + "=" + attempt,
+	}
 	switch os.Getenv("INCUS_TYPE") {
 	case "container":
 		args = append(args, "-c", "security.privileged=false", "-c", "security.nesting=true",
@@ -134,10 +140,18 @@ func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
 	case vm:
 		args = append(args, "--vm")
 	default:
-		return errors.New("INCUS_TYPE must be container or vm")
+		return nil, errors.New("INCUS_TYPE must be container or vm")
 	}
 	if profile := os.Getenv("INCUS_PROFILE"); profile != "" {
 		args = append(args, "--profile="+profile)
+	}
+	return args, nil
+}
+
+func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
+	args, err := launchArgs(d, tx.Attempt())
+	if err != nil {
+		return err
 	}
 	if _, err := incus(ctx, args...).Output(); err != nil {
 		return err
@@ -146,17 +160,6 @@ func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
 		return err
 	}
 	return d.waitForGuest(ctx)
-}
-
-func (d *driver) waitForGuest(ctx context.Context) error {
-	spec := machine.WaitSpec{What: "Incus guest command service", Timeout: 9 * time.Minute}
-	return machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
-		err := incus(ctx, "exec", "-T", "local:"+d.name, "--", "true").Run()
-		if _, ok := errors.AsType[*exec.ExitError](err); ok {
-			return false, nil
-		}
-		return err == nil, err
-	})
 }
 
 func (d *driver) Start(ctx context.Context, inst machine.Instance) error {
@@ -181,4 +184,15 @@ func (d *driver) Delete(ctx context.Context, inst machine.Instance) error {
 	}
 	_, err = incus(ctx, "delete", "--force", "local:"+d.name).Output()
 	return err
+}
+
+func (d *driver) waitForGuest(ctx context.Context) error {
+	spec := machine.WaitSpec{What: "Incus guest command service", Timeout: 9 * time.Minute}
+	return machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
+		err := incus(ctx, "exec", "-T", "local:"+d.name, "--", "true").Run()
+		if _, ok := errors.AsType[*exec.ExitError](err); ok {
+			return false, nil
+		}
+		return err == nil, err
+	})
 }
