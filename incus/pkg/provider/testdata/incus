@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+[ "$1" = --quiet ] && [ "$2" = --project=team ] || exit 81
+shift 2
+case "$1" in
+list)
+    [ "$2" = local: ] || exit 82
+    if [ -e "$SIM/fail" ]; then exit 83; fi
+    printf '['
+    sep=''
+    for dir in "$SIM"/devsy-*; do
+        [ -d "$dir" ] || continue
+        printf '%s{"name":"%s","status":"%s","config":{"user.devsy.attempt":"%s","user.devsy.machine":"%s"}}' "$sep" "${dir##*/}" "$(cat "$dir/state")" "$(cat "$dir/attempt")" "$(cat "$dir/id")"
+        sep=,
+    done
+    printf ']'
+    ;;
+launch)
+    [ "$2" = images:ubuntu/24.04 ] || exit 84
+    dir="$SIM/${3#local:}"
+    mkdir "$dir"
+    echo "${5#user.devsy.machine=}" > "$dir/id"
+    echo "${7#user.devsy.attempt=}" > "$dir/attempt"
+    echo Running > "$dir/state"
+    printf '%s\n' "$@" > "$dir/args"
+    if [ -e "$SIM/lost" ]; then exit 85; fi
+    ;;
+stop)
+    [ "$3" = --timeout=60 ] || exit 90
+    echo Stopped > "$SIM/${2#local:}/state"
+    ;;
+start) echo Running > "$SIM/${2#local:}/state" ;;
+delete)
+    [ "$2" = --force ] || exit 86
+    dir="$SIM/${3#local:}"
+    rm "$dir/state" "$dir/attempt" "$dir/id" "$dir/args"
+    rmdir "$dir"
+    ;;
+exec)
+    [ "$2" = -T ] && [ "$4" = -- ] || exit 87
+    [ "$(cat "$SIM/${3#local:}/state")" = Running ] || exit 88
+    shift 4
+    exec "$@"
+    ;;
+*) exit 89 ;;
+esac

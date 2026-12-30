@@ -1,0 +1,198 @@
+package provider
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/devsy-org/devsy/pkg/log"
+	"github.com/devsy-org/providers/lib/machine"
+)
+
+const (
+	attemptKey = "user.devsy.attempt"
+	machineKey = "user.devsy.machine"
+	vm         = "vm"
+)
+
+type driver struct {
+	id, folder, name string
+}
+
+func newDriver(id, folder string) *driver {
+	digest := sha256.Sum256([]byte(id))
+	return &driver{id: id, folder: folder, name: fmt.Sprintf("devsy-%x", digest[:12])}
+}
+
+func NewEngine(machineID, folder string) (*machine.Engine, error) {
+	return &machine.Engine{
+		Driver: newDriver(machineID, folder), MachineID: machineID, Folder: folder,
+		Logf: log.Debugf, Warnf: log.Warnf,
+		Timeouts: machine.Timeouts{Start: 10 * time.Minute},
+	}, nil
+}
+
+func incus(ctx context.Context, args ...string) *exec.Cmd {
+	flags := []string{"--quiet", "--project=" + os.Getenv("INCUS_PROJECT")}
+	//nolint:gosec // Fixed client; the guest command follows the exec argument separator.
+	return exec.CommandContext(ctx, "incus", append(flags, args...)...)
+}
+
+func Check(ctx context.Context) error {
+	_, err := incus(ctx, "list", "local:", "--format=csv", "-c", "n").Output()
+	return err
+}
+
+func Command(ctx context.Context) error {
+	d := newDriver(os.Getenv("MACHINE_ID"), os.Getenv("MACHINE_FOLDER"))
+	command := os.Getenv("COMMAND")
+	if d.id == "" || d.folder == "" || command == "" {
+		return errors.New("MACHINE_ID, MACHINE_FOLDER and COMMAND must be set")
+	}
+	instances, err := d.Find(ctx)
+	if err != nil {
+		return err
+	}
+	if len(instances) == 0 {
+		return machine.ErrNotFound
+	}
+	cmd := incus(ctx, "exec", "-T", "local:"+d.name, "--", "sh", "-c", command)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	return cmd.Run()
+}
+
+func (*driver) MarksAttempts() {}
+
+type instance struct {
+	Name   string            `json:"name"`
+	Status string            `json:"status"`
+	Config map[string]string `json:"config"`
+}
+
+func (d *driver) Find(ctx context.Context) ([]machine.Instance, error) {
+	journal, err := machine.LoadJournal(d.folder)
+	if err != nil {
+		return nil, err
+	}
+	data, err := incus(ctx, "list", "local:", d.name, "--format=json").Output()
+	if err != nil {
+		return nil, err
+	}
+	var entries []instance
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.Name != d.name {
+			continue
+		}
+		if !entry.ownedBy(d.id, journal.Attempt) {
+			return nil, fmt.Errorf("incus instance %s: %w", d.name, machine.ErrNotMine)
+		}
+		state, err := stateOf(entry.Status)
+		if err != nil {
+			return nil, err
+		}
+		return []machine.Instance{{ID: d.name, State: state, Attempt: journal.Attempt}}, nil
+	}
+	return nil, nil
+}
+
+func (entry instance) ownedBy(id, attempt string) bool {
+	return attempt != "" && entry.Config[attemptKey] == attempt && entry.Config[machineKey] == id
+}
+
+func stateOf(status string) (machine.State, error) {
+	switch status {
+	case "Running":
+		return machine.StateRunning, nil
+	case "Stopped":
+		return machine.StateStopped, nil
+	case "Starting":
+		return machine.StateStarting, nil
+	case "Stopping":
+		return machine.StateStopping, nil
+	default:
+		return 0, fmt.Errorf("unexpected Incus state %q", status)
+	}
+}
+
+func launchArgs(d *driver, attempt string) ([]string, error) {
+	image := os.Getenv("INCUS_IMAGE")
+	if image == "" || strings.HasPrefix(image, "-") {
+		return nil, errors.New("INCUS_IMAGE must be an image alias or fingerprint")
+	}
+	args := []string{
+		"launch", image, "local:" + d.name,
+		"-c", machineKey + "=" + d.id, "-c", attemptKey + "=" + attempt,
+	}
+	switch os.Getenv("INCUS_TYPE") {
+	case "container":
+		args = append(args, "-c", "security.privileged=false", "-c", "security.nesting=true",
+			"-c", "security.syscalls.intercept.mknod=true",
+			"-c", "security.syscalls.intercept.setxattr=true")
+	case vm:
+		args = append(args, "--vm")
+	default:
+		return nil, errors.New("INCUS_TYPE must be container or vm")
+	}
+	if profile := os.Getenv("INCUS_PROFILE"); profile != "" {
+		args = append(args, "--profile="+profile)
+	}
+	return args, nil
+}
+
+func (d *driver) Create(ctx context.Context, tx *machine.Tx) error {
+	args, err := launchArgs(d, tx.Attempt())
+	if err != nil {
+		return err
+	}
+	if _, err := incus(ctx, args...).Output(); err != nil {
+		return err
+	}
+	if err := tx.Record(machine.Resource{Kind: machine.KindInstance, ID: d.name}); err != nil {
+		return err
+	}
+	return d.waitForGuest(ctx)
+}
+
+func (d *driver) Start(ctx context.Context, inst machine.Instance) error {
+	if _, err := incus(ctx, "start", "local:"+inst.ID).Output(); err != nil {
+		return err
+	}
+	return d.waitForGuest(ctx)
+}
+
+func (*driver) Stop(ctx context.Context, inst machine.Instance) error {
+	_, err := incus(ctx, "stop", "local:"+inst.ID, "--timeout=60").Output()
+	return err
+}
+
+func (d *driver) Delete(ctx context.Context, inst machine.Instance) error {
+	current, err := d.Find(ctx)
+	if err != nil || len(current) == 0 {
+		return err
+	}
+	if inst.ID != d.name || inst.Attempt != current[0].Attempt {
+		return machine.ErrNotMine
+	}
+	_, err = incus(ctx, "delete", "--force", "local:"+d.name).Output()
+	return err
+}
+
+func (d *driver) waitForGuest(ctx context.Context) error {
+	spec := machine.WaitSpec{What: "Incus guest command service", Timeout: 9 * time.Minute}
+	return machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
+		err := incus(ctx, "exec", "-T", "local:"+d.name, "--", "true").Run()
+		if _, ok := errors.AsType[*exec.ExitError](err); ok {
+			return false, nil
+		}
+		return err == nil, err
+	})
+}
