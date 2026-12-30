@@ -271,9 +271,10 @@ exec systemctl show docker.service -p UnitFileState -p ActiveState`
 }
 
 func (d *driver) waitForGuest(ctx context.Context) error {
-	spec := machine.WaitSpec{What: "Incus guest command service", Timeout: 9 * time.Minute}
+	spec := machine.WaitSpec{What: "Incus guest system initialization", Timeout: 9 * time.Minute}
 	return machine.Wait(ctx, spec, func(ctx context.Context) (bool, error) {
-		err := incus(ctx, "exec", "-T", "local:"+d.name, "--", "true").Run()
+		err := incus(ctx, "exec", "-T", "local:"+d.name, "--",
+			"systemctl", "is-active", "--quiet", "sysinit.target").Run()
 		if _, ok := errors.AsType[*exec.ExitError](err); ok {
 			return false, nil
 		}

@@ -50,6 +50,14 @@ exec)
     [ "$2" = -T ] && [ "$4" = -- ] || exit 87
     [ "$(cat "$SIM/${3#local:}/state")" = Running ] || exit 88
     shift 4
+    if [ "$*" = 'systemctl is-active --quiet sysinit.target' ]; then
+        if [ -e "$SIM/initializing" ]; then
+            mv "$SIM/initializing" "$SIM/starting"
+            exit 3
+        fi
+        rm -f "$SIM/starting"
+        exit 0
+    fi
     case "${3-}" in
         *"systemctl show docker.service"*)
             if [ "${SIM_STATE-}" = booting ]; then

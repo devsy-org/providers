@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -13,6 +15,27 @@ const (
 	serviceEnabled  = "enabled"
 	serviceInactive = "inactive"
 )
+
+func TestGuestInitializationBeforeTransfer(t *testing.T) {
+	root := simulator(t)
+	e := engine(t, machineID, t.TempDir())
+	for _, launch := range []func(context.Context) error{e.Create, e.Start} {
+		if err := os.WriteFile(filepath.Join(root, "initializing"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := launch(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		for _, state := range []string{"initializing", "starting"} {
+			if _, err := os.Stat(filepath.Join(root, state)); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("guest returned while still %s: %v", state, err)
+			}
+		}
+		if err := e.Stop(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
 
 func TestResumedDockerReadiness(t *testing.T) {
 	simulator(t)
