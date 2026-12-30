@@ -23,6 +23,19 @@ The guest needs a shell and systemd. Devsy installs Docker there if it is missin
 | INCUS_MEMORY_GIB | Positive whole GiB of memory | Inherit from Incus |
 | INACTIVITY_TIMEOUT | Idle time before the guest powers off | 10m |
 
+## Check setup
+
+Provider initialization checks that `incus` is on `PATH`, the local daemon responds, the project allows listing instances, and the configured profile is readable. It does not fetch the image or start a guest. To check the defaults yourself, run:
+
+```sh
+incus info local:
+incus project show local:default
+incus --project=default list local:
+incus --project=default profile show local:default
+```
+
+Use your configured project and profile names in place of `default`. These checks do not guarantee image availability, a working guest network or enough resources to boot a VM.
+
 ## Choose a machine size
 
 Use `devsy provider profile list incus` to see the Devsy profiles. For a new guest, `small` sets 2 CPUs and 4 GiB, `medium` sets 4 CPUs and 8 GiB, and `large` sets 8 CPUs and 16 GiB. Choose a size your server can provide. For example, to give a small workspace an extra 2 GiB:
