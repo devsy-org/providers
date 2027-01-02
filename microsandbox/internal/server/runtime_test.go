@@ -49,6 +49,7 @@ func (s *runtimeSuite) SetupTest() {
 	s.client = &fakeClient{version: recreateRuntimeVersion}
 	s.runtime, err = New(s.client, cfg, "test")
 	s.Require().NoError(err)
+	s.runtime.specs = specStore{dir: s.T().TempDir()}
 	s.request = &runtimev1.RunImageRequest{
 		WorkspaceId: testWorkspace,
 		Image:       "image",
@@ -408,6 +409,7 @@ type fakeClient struct {
 	prepared       *msb.PreparedImage
 	created        msb.Spec
 	fail           string
+	discarded      []string
 }
 
 func (c *fakeClient) EnsureInstalled(context.Context) error { return c.record("installed") }
@@ -469,6 +471,13 @@ func (c *fakeClient) Remove(context.Context, string) error {
 	}
 	c.info = nil
 	return nil
+}
+
+func (c *fakeClient) Capture(context.Context, string, string) error { return c.record("capture") }
+
+func (c *fakeClient) Discard(_ context.Context, group string) error {
+	c.discarded = append(c.discarded, group)
+	return c.record("discard")
 }
 
 func (c *fakeClient) Execute(ctx context.Context, _ string, req msb.ExecRequest) (int, error) {

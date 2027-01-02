@@ -89,3 +89,7 @@ Creation errors redact request environment, label and bind source values, includ
 ## License
 
 [MPL-2.0](LICENSE).
+
+## Workspace limits
+
+`devsy workspace limit` works with this provider. Limiting a sandbox stops it, keeps its disk in a snapshot and starts it again with no network except one vsock port to a proxy on the computer. Ephemeral sandboxes keep their disk in memory and cannot be limited. Sandboxes created by an older provider must be recreated first.

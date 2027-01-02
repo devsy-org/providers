@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/blang/semver/v4 v4.0.0
 	github.com/devsy-org/devsy/logging v0.0.0-20261121002232-42213a6fbc3f
-	github.com/devsy-org/devsy/runtime-sdk v0.0.0-20261227051000-2c7ea950bc82
+	github.com/devsy-org/devsy/runtime-sdk v0.0.0-20270102084545-21b1f8226b9d
 	github.com/google/go-containerregistry v0.22.1
 	github.com/hashicorp/go-plugin v1.8.0
 	github.com/stretchr/testify v1.12.1

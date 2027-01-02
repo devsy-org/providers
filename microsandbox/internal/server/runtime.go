@@ -37,6 +37,8 @@ type Client interface {
 	Remove(context.Context, string) error
 	Execute(context.Context, string, msb.ExecRequest) (int, error)
 	Logs(context.Context, string, io.Writer) error
+	Capture(context.Context, string, string) error
+	Discard(context.Context, string) error
 }
 
 // Runtime implements Runtime Protocol v1 lifecycle and non-PTY streaming operations.
@@ -45,6 +47,7 @@ type Runtime struct {
 	client  Client
 	config  config.Config
 	version string
+	specs   specStore
 	gate    chan struct{}
 }
 
@@ -63,6 +66,7 @@ func New(client Client, cfg config.Config, version string) (*Runtime, error) {
 		client:  client,
 		config:  cfg,
 		version: version,
+		specs:   defaultSpecStore(),
 		gate:    make(chan struct{}, 1),
 	}, nil
 }
@@ -101,6 +105,7 @@ func (r *Runtime) Info(
 			ProvisioningPreflight:  true,
 			ReusePreflight:         true,
 			Logs:                   true,
+			Confine:                true,
 		},
 	}, nil
 }
@@ -227,7 +232,7 @@ func (r *Runtime) RunImage(
 	if err := r.client.EnsureImage(ctx, prepared); err != nil {
 		return nil, backendError(ctx, err)
 	}
-	if err := r.client.Create(ctx, sandboxName(req.GetWorkspaceId()), spec); err != nil {
+	if err := r.create(ctx, sandboxName(req.GetWorkspaceId()), spec); err != nil {
 		return nil, backendError(ctx, err)
 	}
 	return &runtimev1.RunImageResponse{}, nil
@@ -269,7 +274,7 @@ func (r *Runtime) Delete(
 		return nil, err
 	}
 	if info == nil {
-		return &runtimev1.DeleteResponse{}, nil
+		return &runtimev1.DeleteResponse{}, r.forget(ctx, sandboxName(req.GetWorkspaceId()))
 	}
 	if info.Running {
 		if err := r.client.Stop(ctx, sandboxName(req.GetWorkspaceId())); err != nil {
@@ -279,7 +284,21 @@ func (r *Runtime) Delete(
 	if err := r.client.Remove(ctx, sandboxName(req.GetWorkspaceId())); err != nil {
 		return nil, backendError(ctx, err)
 	}
-	return &runtimev1.DeleteResponse{}, nil
+	return &runtimev1.DeleteResponse{}, r.forget(ctx, sandboxName(req.GetWorkspaceId()))
+}
+
+// create makes the sandbox and then drops the disk copies of one it replaced.
+func (r *Runtime) create(ctx context.Context, name string, spec msb.Spec) error {
+	previous, _, err := r.specs.load(name)
+	if err != nil {
+		return err
+	}
+	if err := r.client.Create(ctx, name, spec); err != nil {
+		return err
+	}
+	left, discardErr := r.discard(ctx, previous.History)
+	spec.History = left
+	return errors.Join(discardErr, r.specs.save(name, spec))
 }
 
 func (r *Runtime) find(ctx context.Context, id string) (*msb.Info, error) {
