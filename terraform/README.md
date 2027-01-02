@@ -66,4 +66,4 @@ devsy provider set-options -o REGION=us-west-2
 
 ## Extra
 
-For more detail, see the [Devsy Documentation](https://devsy.sh/docs/managing-providers/what-are-providers).
+For more detail, see the [Devsy Documentation](https://devsy.sh/docs/start-here/where-workspaces-run).

@@ -19,7 +19,7 @@ Natively qualified: darwin/arm64 with `sbx` v0.57.0. The qualified version is th
 
 Qualification is local by design. GitHub hosted runners cannot run `sbx`, so the maintainer runs `mise run qualify:native` on an Apple Silicon Mac before each release and whenever a new `sbx` version lands. The release notes name each qualified host and give the hash of its test log. Hosts are qualified locally by the maintainer, not by CI.
 
-Customer documentation: [Docker Sandboxes provider](https://devsy.sh/docs/managing-providers/docker-sandbox).
+Customer documentation: [Docker Sandboxes provider](https://devsy.sh/docs/where-workspaces-run/docker-sandbox).
 
 ## Diagnostics
 
