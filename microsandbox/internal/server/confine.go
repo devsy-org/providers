@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/devsy-org/devsy/runtime-sdk/runtimev1"
@@ -101,33 +103,37 @@ func (r *Runtime) replace(
 	current, next msb.Spec,
 ) error {
 	name := info.Name
-	group := name + "-disk"
-	if current.Snapshot == group {
-		group = name + "-disk-2"
-	}
 	if info.Running {
 		if err := r.client.Stop(ctx, name); err != nil {
 			return err
 		}
 	}
-	if err := r.capture(ctx, group, name); err != nil {
+	group, err := r.capture(ctx, name, current)
+	if err != nil {
 		return errors.Join(err, r.client.Start(ctx, name))
 	}
+	history := append(slices.Clone(current.History), group)
 	if err := r.client.Remove(ctx, name); err != nil {
 		return errors.Join(err, r.client.Start(ctx, name))
 	}
-	next.Snapshot, current.Snapshot = group, group
+	next.Snapshot, next.History = group, history
+	current.Snapshot, current.History = group, history
 	if err := r.client.Create(ctx, name, next); err != nil {
 		return errors.Join(err, r.restore(ctx, name, current))
 	}
 	return r.specs.save(name, next)
 }
 
-func (r *Runtime) capture(ctx context.Context, group, name string) error {
-	if err := r.client.Discard(ctx, group); err != nil {
-		return err
+// capture writes the disk into a new group and records it at once, so it is
+// removed with the sandbox whatever happens next. A group is never removed
+// while the sandbox lives, because later ones depend on it.
+func (r *Runtime) capture(ctx context.Context, name string, current msb.Spec) (string, error) {
+	group := name + "-disk-" + strconv.Itoa(len(current.History)+1)
+	if err := r.client.Capture(ctx, group, name); err != nil {
+		return "", err
 	}
-	return r.client.Capture(ctx, group, name)
+	current.History = append(slices.Clone(current.History), group)
+	return group, r.specs.save(name, current)
 }
 
 func (r *Runtime) restore(ctx context.Context, name string, spec msb.Spec) error {
@@ -142,16 +148,24 @@ func (r *Runtime) restore(ctx context.Context, name string, spec msb.Spec) error
 
 func (r *Runtime) forget(ctx context.Context, name string) error {
 	spec, known, err := r.specs.load(name)
-	if err != nil {
-		return backendError(ctx, err)
+	if err != nil || !known {
+		return backendError(ctx, errors.Join(err, r.specs.remove(name)))
 	}
-	if known && spec.Snapshot != "" {
-		err = errors.Join(
-			r.client.Discard(ctx, name+"-disk"),
-			r.client.Discard(ctx, name+"-disk-2"),
-		)
+	if left, err := r.discard(ctx, spec.History); err != nil {
+		spec.History = left
+		return backendError(ctx, errors.Join(err, r.specs.save(name, spec)))
 	}
-	return backendError(ctx, errors.Join(err, r.specs.remove(name)))
+	return backendError(ctx, r.specs.remove(name))
+}
+
+// discard removes snapshot groups newest first and returns those still there.
+func (r *Runtime) discard(ctx context.Context, history []string) ([]string, error) {
+	for i, group := range slices.Backward(history) {
+		if err := r.client.Discard(ctx, group); err != nil {
+			return history[:i+1], err
+		}
+	}
+	return nil, nil
 }
 
 func sameVsock(a, b *msb.Vsock) bool {

@@ -232,11 +232,7 @@ func (r *Runtime) RunImage(
 	if err := r.client.EnsureImage(ctx, prepared); err != nil {
 		return nil, backendError(ctx, err)
 	}
-	name := sandboxName(req.GetWorkspaceId())
-	if err := r.client.Create(ctx, name, spec); err != nil {
-		return nil, backendError(ctx, err)
-	}
-	if err := r.specs.save(name, spec); err != nil {
+	if err := r.create(ctx, sandboxName(req.GetWorkspaceId()), spec); err != nil {
 		return nil, backendError(ctx, err)
 	}
 	return &runtimev1.RunImageResponse{}, nil
@@ -289,6 +285,20 @@ func (r *Runtime) Delete(
 		return nil, backendError(ctx, err)
 	}
 	return &runtimev1.DeleteResponse{}, r.forget(ctx, sandboxName(req.GetWorkspaceId()))
+}
+
+// create makes the sandbox and then drops the disk copies of one it replaced.
+func (r *Runtime) create(ctx context.Context, name string, spec msb.Spec) error {
+	previous, _, err := r.specs.load(name)
+	if err != nil {
+		return err
+	}
+	if err := r.client.Create(ctx, name, spec); err != nil {
+		return err
+	}
+	left, discardErr := r.discard(ctx, previous.History)
+	spec.History = left
+	return errors.Join(discardErr, r.specs.save(name, spec))
 }
 
 func (r *Runtime) find(ctx context.Context, id string) (*msb.Info, error) {

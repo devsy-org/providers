@@ -136,10 +136,16 @@ func (c Client) Capture(ctx context.Context, group, sandbox string) error {
 // Discard removes a snapshot group and succeeds when there is none.
 func (c Client) Discard(ctx context.Context, group string) error {
 	err := c.run(ctx, "snapshot", "remove", "--all", group)
-	if err != nil && strings.Contains(err.Error(), "not found") {
+	if err != nil && missingSnapshot(err) {
 		return nil
 	}
 	return err
+}
+
+// msb 0.8.7 reports a missing group as a missing file.
+func missingSnapshot(err error) bool {
+	return strings.Contains(err.Error(), "not found") ||
+		strings.Contains(err.Error(), "os error 2")
 }
 
 // Exec uses --stream (byte-faithful stdio, no PTY) because the agent binary

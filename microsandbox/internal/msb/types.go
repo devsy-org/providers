@@ -30,6 +30,9 @@ type Spec struct {
 	Vsock *Vsock
 	// Snapshot names a snapshot group that supplies the root disk instead of Image.
 	Snapshot string
+	// History lists every snapshot group this sandbox's disk descends from,
+	// oldest first. Each depends on the one before it.
+	History []string
 }
 
 // Vsock connects a guest-to-host vsock port to a Unix socket on the host.

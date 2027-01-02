@@ -14,6 +14,7 @@ import (
 const (
 	testPort    = 3128
 	captureCall = "capture"
+	discardCall = "discard"
 )
 
 func (s *runtimeSuite) createForConfine() string {
@@ -43,9 +44,9 @@ func (s *runtimeSuite) TestConfineKeepsTheDiskAndCutsTheNetwork() {
 
 	s.Require().NoError(s.confine(socket))
 
-	s.Equal([]string{stopCall, "discard", captureCall, "remove", "create"}, s.lifecycleCalls())
+	s.Equal([]string{stopCall, captureCall, "remove", "create"}, s.lifecycleCalls())
 	s.Equal(&msb.Vsock{Socket: socket, Port: testPort}, s.client.created.Vsock)
-	s.Equal(sandboxName(testWorkspace)+"-disk", s.client.created.Snapshot)
+	s.Equal(sandboxName(testWorkspace)+"-disk-1", s.client.created.Snapshot)
 
 	s.client.info = &msb.Info{Running: true}
 	s.client.calls = nil
@@ -57,6 +58,31 @@ func (s *runtimeSuite) TestConfineKeepsTheDiskAndCutsTheNetwork() {
 	s.Require().NoError(err)
 	s.Nil(s.client.created.Vsock)
 	s.Equal(sandboxName(testWorkspace)+"-disk-2", s.client.created.Snapshot)
+
+	s.client.info = &msb.Info{Running: true}
+	s.Require().NoError(s.confine(socket))
+	s.Equal(sandboxName(testWorkspace)+"-disk-3", s.client.created.Snapshot)
+}
+
+func (s *runtimeSuite) TestDeleteRemovesDiskCopiesNewestFirstAndRetries() {
+	socket := s.createForConfine()
+	s.Require().NoError(s.confine(socket))
+	s.client.info = &msb.Info{Running: true}
+	s.Require().NoError(s.confine(socket + "2"))
+	name := sandboxName(testWorkspace)
+	remove := func() error {
+		_, err := s.runtime.Delete(context.Background(),
+			&runtimev1.DeleteRequest{WorkspaceId: testWorkspace})
+		return err
+	}
+	s.client.info = &msb.Info{}
+	s.client.fail = discardCall
+
+	s.Require().Error(remove())
+	s.client.fail, s.client.discarded = "", nil
+	s.Require().NoError(remove())
+
+	s.Equal([]string{name + "-disk-2", name + "-disk-1"}, s.client.discarded)
 }
 
 func (s *runtimeSuite) TestConfineKeepsTheSandboxWhenTheDiskCannotBeCaptured() {
@@ -65,7 +91,7 @@ func (s *runtimeSuite) TestConfineKeepsTheSandboxWhenTheDiskCannotBeCaptured() {
 
 	s.Require().Error(s.confine(socket))
 
-	s.Equal([]string{stopCall, "discard", captureCall, "start"}, s.lifecycleCalls())
+	s.Equal([]string{stopCall, captureCall, "start"}, s.lifecycleCalls())
 	s.True(s.client.info.Running)
 }
 
