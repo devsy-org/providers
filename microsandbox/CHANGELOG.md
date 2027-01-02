@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/devsy-org/providers/compare/microsandbox-v1.4.1...microsandbox-v1.5.0) (2027-01-02)
+
+
+### Features
+
+* **microsandbox:** confine a sandbox to one vsock port on the host ([#97](https://github.com/devsy-org/providers/issues/97)) ([939b33c](https://github.com/devsy-org/providers/commit/939b33c94bedf72fb2a229a76fb1650a5a151f9d))
+
 ## [1.4.1](https://github.com/devsy-org/providers/compare/microsandbox-v1.4.0...microsandbox-v1.4.1) (2026-12-27)
 
 
