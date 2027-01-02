@@ -1,6 +1,6 @@
 # Devsy SSH Provider
 
-This repository hosts the default SSH provider configuration used in Devsy.
+Runs Devsy workspaces on a remote Linux machine over SSH.
 
 ## Usage
 
@@ -55,7 +55,7 @@ Set `DEVSY_LOG_FORMAT` to `json`, `text`, `plain`, or `logfmt` to select a forma
 
 # Extra
 
-For more detail, see the [Devsy Documentation](https://devsy.sh/docs/managing-providers/what-are-providers).
+For more detail, see the [Devsy Documentation](https://devsy.sh/docs/start-here/where-workspaces-run).
 
 ### Remote shell requirements
 
