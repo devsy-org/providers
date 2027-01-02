@@ -128,6 +128,20 @@ func (c Client) Remove(ctx context.Context, sandbox string) error {
 	return c.run(ctx, "remove", sandbox)
 }
 
+// Capture writes a stopped sandbox's disk into a new snapshot group.
+func (c Client) Capture(ctx context.Context, group, sandbox string) error {
+	return c.run(ctx, "snapshot", "create", "--sandbox", sandbox, group)
+}
+
+// Discard removes a snapshot group and succeeds when there is none.
+func (c Client) Discard(ctx context.Context, group string) error {
+	err := c.run(ctx, "snapshot", "remove", "--all", group)
+	if err != nil && strings.Contains(err.Error(), "not found") {
+		return nil
+	}
+	return err
+}
+
 // Exec uses --stream (byte-faithful stdio, no PTY) because the agent binary
 // injection and the SSH-over-stdio tunnel require it; a PTY stalls the tunnel.
 func (c Client) Exec(ctx context.Context, sandbox string, req ExecRequest) error {

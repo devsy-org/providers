@@ -26,6 +26,16 @@ type Spec struct {
 	MaxCPUs         uint8
 	BlockEgress     bool
 	RootDiskGB      uint32
+	// Vsock leaves the sandbox with no network and one way out to a host socket.
+	Vsock *Vsock
+	// Snapshot names a snapshot group that supplies the root disk instead of Image.
+	Snapshot string
+}
+
+// Vsock connects a guest-to-host vsock port to a Unix socket on the host.
+type Vsock struct {
+	Socket string
+	Port   uint32
 }
 
 // Mount describes a MicroSandbox bind, named-volume, or tmpfs mount.

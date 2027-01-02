@@ -31,7 +31,11 @@ func runArgs(sandbox string, spec Spec, runtimeConf string) []string {
 	args = append(args, runtimeArgs(spec)...)
 	args = append(args, resourceArgs(spec)...)
 	args = append(args, mountArgs(spec.Mounts)...)
-	args = append(args, spec.Image)
+	if spec.Snapshot != "" {
+		args = append(args, "--from-snapshot", spec.Snapshot)
+	} else {
+		args = append(args, spec.Image)
+	}
 	if len(spec.Cmd) > 0 {
 		args = append(args, "--")
 		args = append(args, spec.Cmd...)
@@ -47,10 +51,21 @@ func runtimeArgs(spec Spec) []string {
 	if spec.IdleTimeout > 0 {
 		args = append(args, "--idle-timeout", spec.IdleTimeout.String())
 	}
-	if spec.BlockEgress {
-		args = append(args, "--net-default-egress", "deny")
-	}
+	args = append(args, networkArgs(spec)...)
 	return args
+}
+
+func networkArgs(spec Spec) []string {
+	if spec.Vsock != nil {
+		return []string{
+			"--no-net",
+			"--vsock", spec.Vsock.Socket + ":" + strconv.FormatUint(uint64(spec.Vsock.Port), 10),
+		}
+	}
+	if spec.BlockEgress {
+		return []string{"--net-default-egress", "deny"}
+	}
+	return nil
 }
 
 func resourceArgs(spec Spec) []string {
